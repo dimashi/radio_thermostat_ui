@@ -33,6 +33,33 @@ def test_finds_local_src_and_href_dependencies(tmp_path):
     assert analyzer.missing_references == []
 
 
+def test_finds_root_relative_versioned_dependencies(tmp_path):
+    client_dir = tmp_path / "src" / "client"
+    page = client_dir / "components" / "scheduler.html"
+    stylesheet = client_dir / "css" / "scheduler.css"
+    script = client_dir / "js" / "scheduler.js"
+    page.parent.mkdir(parents=True)
+    stylesheet.parent.mkdir(parents=True)
+    script.parent.mkdir(parents=True)
+    page.write_text(
+        '<link href="/css/scheduler.css?v={{CSS_VERSION}}">'
+        '<script src="/js/scheduler.js?v={{JS_VERSION}}"></script>',
+        encoding="utf-8",
+    )
+    stylesheet.write_text("body {}", encoding="utf-8")
+    script.write_text("console.log('ready');", encoding="utf-8")
+    analyzer = HtmlDependencyAnalyzer(tmp_path)
+
+    analyzer.find_dependencies({page})
+
+    assert analyzer.dependency_files == {
+        page.resolve(),
+        stylesheet.resolve(),
+        script.resolve(),
+    }
+    assert analyzer.missing_references == []
+
+
 def test_ignores_external_references(tmp_path):
     page = tmp_path / "src" / "client" / "index.html"
     page.parent.mkdir(parents=True)

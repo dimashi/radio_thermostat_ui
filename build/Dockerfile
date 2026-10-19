@@ -2,18 +2,18 @@ FROM python:3.12-slim
 
 WORKDIR /app
 
-# Set timezone to EST
-ENV TZ=America/New_York
-
-# Copy all artifacts and requirements from build/.dist folder
-COPY build/.dist/src .
+# Copy requirements from build/.dist folder
 COPY build/.dist/requirements-minimal.txt .
 
 # Install dependencies
 RUN pip install --no-cache-dir -r requirements-minimal.txt
 
-# Copy client directory  
-# COPY src/client/components/table_scheduler/ /app/client/components/table_scheduler/
+# Copy all artifacts
+COPY build/.dist/src .
+
+
+# Set timezone to EST
+ENV TZ=America/New_York
 
 # Set Python path
 ENV PYTHONPATH=/app

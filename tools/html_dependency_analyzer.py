@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from base_dependency_analyzer import BaseDependencyAnalyzer
 
@@ -31,10 +32,12 @@ class HtmlDependencyAnalyzer(BaseDependencyAnalyzer):
         for attr_name in ("src", "href"):
             for match in re.finditer(rf'{attr_name}="([^"]+)"', content):
                 ref = match.group(1).strip()
-                if ref.startswith(("http://", "https://", "file://", "data:")):
+                parsed_ref = urlsplit(ref)
+                if parsed_ref.scheme or parsed_ref.netloc:
                     continue
 
-                resolved = self._resolve_reference(ref, "client/")
+                local_ref = parsed_ref.path.lstrip("/")
+                resolved = self._resolve_reference(local_ref, "client/")
                 if resolved:
                     self.dependency_files.add(resolved)
                 else:
