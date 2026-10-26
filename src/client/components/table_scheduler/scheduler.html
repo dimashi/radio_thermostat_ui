@@ -3,9 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Table Scheduler</title>
-    <link rel="stylesheet" href="/css/scheduler.css?v={{CSS_VERSION}}">
-    <script defer src="/js/scheduler.js?v={{JS_VERSION}}"></script>
+    <title>Thermostat</title>
+    <link rel="icon" type="image/svg+xml" href="/assets/flame.svg">
+    <link rel="stylesheet" href="/css/scheduler.css">
+    <script defer src="/js/scheduler.js"></script>
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
 </head>
 <body>
@@ -21,6 +22,10 @@
             
             <dt class="state-label">Target Heat:</dt> 
             <dd class="state-value" x-text="state?.t_heat ?? 'N/A'"></dd>
+            <dd class="state-value">
+                <img class="heating-indicator" src="/assets/flame.svg" alt="Heating" x-show="state?.tstate == 1">
+            </dd>
+
         </dl>
         
         <dl class="state-row">
@@ -57,7 +62,7 @@
 
     <div role="status" class="panel" x-show="!scheduleLoaded">Loading Thermostat Schedule...</div>
     
-    <section class="panel" x-show="scheduleLoaded">
+    <section class="panel" x-show="scheduleLoaded" :aria-busy="savingSchedule">
         <h2 class="panel-title">Thermostat Schedule</h2>
         
         <ul class="schedule-list">
@@ -84,7 +89,13 @@
                 </li>
             </template>
         </ul>
-        <button class="submit-button" @click="submitSchedule()">Submit Schedule</button>
+        <div class="submit-row">
+            <button class="submit-button" @click="submitSchedule()" :disabled="savingSchedule" :aria-busy="savingSchedule">
+                <span class="save-spinner" x-show="savingSchedule" aria-hidden="true"></span>
+                <span x-text="savingSchedule ? 'Saving...' : 'Submit Schedule'"></span>
+            </button>
+            <span class="save-status" role="status" aria-live="polite" x-text="scheduleSaveMessage"></span>
+        </div>
     </section>
 </main>
 </body>

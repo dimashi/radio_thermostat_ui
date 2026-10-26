@@ -25,6 +25,7 @@ app.router.include_router(web_router)
 # Serve static assets: CSS and JS directories
 app.mount("/css", StaticFiles(directory=BASE_DIR / "client" / "css"), name="css")
 app.mount("/js", StaticFiles(directory=BASE_DIR / "client" / "js"), name="js")
+app.mount("/assets", StaticFiles(directory=BASE_DIR / "client" / "assets"), name="assets")
 
 # Lazy load API routes:
 _api_router_loaded = False

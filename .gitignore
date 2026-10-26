@@ -9,6 +9,7 @@ __pycache__/
 # Distribution / packaging
 .Python
 build/.dist/
+tools/scratch
 develop-eggs/
 dist/
 downloads/

@@ -1,10 +1,9 @@
 from __future__ import annotations
 
-import re
 from pathlib import Path
-from urllib.parse import urlsplit
 
 from base_dependency_analyzer import BaseDependencyAnalyzer
+from utils.html_references import find_local_html_references
 
 
 class HtmlDependencyAnalyzer(BaseDependencyAnalyzer):
@@ -29,16 +28,9 @@ class HtmlDependencyAnalyzer(BaseDependencyAnalyzer):
         except (OSError, SyntaxError):
             return
 
-        for attr_name in ("src", "href"):
-            for match in re.finditer(rf'{attr_name}="([^"]+)"', content):
-                ref = match.group(1).strip()
-                parsed_ref = urlsplit(ref)
-                if parsed_ref.scheme or parsed_ref.netloc:
-                    continue
-
-                local_ref = parsed_ref.path.lstrip("/")
-                resolved = self._resolve_reference(local_ref, "client/")
-                if resolved:
-                    self.dependency_files.add(resolved)
-                else:
-                    self.missing_references.append((html_file.resolve(), ref))
+        for reference in find_local_html_references(content):
+            resolved = self._resolve_reference(reference.path, "client/")
+            if resolved:
+                self.dependency_files.add(resolved)
+            else:
+                self.missing_references.append((html_file.resolve(), reference.value))

@@ -42,8 +42,8 @@ def test_finds_root_relative_versioned_dependencies(tmp_path):
     stylesheet.parent.mkdir(parents=True)
     script.parent.mkdir(parents=True)
     page.write_text(
-        '<link href="/css/scheduler.css?v={{CSS_VERSION}}">'
-        '<script src="/js/scheduler.js?v={{JS_VERSION}}"></script>',
+        '<link href="/css/scheduler.css">'
+        "<script src='/js/scheduler.js'></script>",
         encoding="utf-8",
     )
     stylesheet.write_text("body {}", encoding="utf-8")

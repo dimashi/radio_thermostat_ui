@@ -6,6 +6,8 @@ function scheduler() {
         showOtherFields: false,
         scheduleLoaded: true,
         stateLoaded: true,
+        savingSchedule: false,
+        scheduleSaveMessage: '',
         loadingProgressDelayMs: 1000,
         // Defaults (kept simple; schedule will be populated from server)
         defaultSlot: { time: '00:00', temp: '0' },
@@ -73,15 +75,29 @@ function scheduler() {
             return 'time-sync-red';
         },
         async submitSchedule() {
-            const response = await fetch('/api/schedule', {
-                method: 'PUT',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(this.days)
-            });
-            if (response.ok) {
+            if (this.savingSchedule) return;
+
+            this.savingSchedule = true;
+            this.scheduleSaveMessage = 'Saving schedule...';
+            try {
+                const response = await fetch('/api/schedule', {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(this.days)
+                });
+                if (!response.ok) {
+                    this.scheduleSaveMessage = `Could not save schedule: ${response.statusText || response.status}`;
+                    return;
+                }
+
                 this.originalDays = JSON.parse(JSON.stringify(this.days));
-                alert('Schedule saved!');
-            } else { alert('Error: ' + response.statusText); }
+                this.scheduleSaveMessage = 'Schedule saved.';
+            } catch (error) {
+                console.error('Error saving schedule:', error);
+                this.scheduleSaveMessage = 'Could not save schedule. Check your connection and try again.';
+            } finally {
+                this.savingSchedule = false;
+            }
         }
     };
 }
