@@ -21,3 +21,10 @@ Override: 0
 Hold: 0
 Thermostat State: 0
 Fan State: 0
+
+Startup time on raspberry pi4 as measured by tools/startup_time.sh:
+
+12/11/2026:
+real    0m3.466s
+user    0m1.336s
+sys     0m1.048s

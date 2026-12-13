@@ -1,5 +1,7 @@
 import os
+from pathlib import Path
 
+from pydantic import BaseModel, Field
 from pydantic_settings import (
     BaseSettings,
     PydanticBaseSettingsSource,
@@ -8,15 +10,30 @@ from pydantic_settings import (
 )
 
 
+class InstanceSettings(BaseModel):
+    module: str
+    variable: str | None = None
+    type: str = "APIRouter"
+    dependencies: dict[str, str] = Field(default_factory=dict)
+
+
 class Settings(BaseSettings):
     use_kv_store: bool = False
     thermostat_url: str = "http://thermostat-22-33-6A/"
     timeout: float = 5.0
     retry_attempts: int = 3
     cache_ttl_seconds: int = 60
-    
+    routes: dict[str, str] = Field(
+        default_factory=dict,
+        validation_alias="routes",
+    )
+    instances: dict[str, InstanceSettings] = Field(
+        default_factory=dict,
+        validation_alias="instances",
+    )
+
     model_config = SettingsConfigDict(
-        toml_file="config.toml",
+        toml_file=str(Path(__file__).with_name("config.toml")),
         env_prefix="APP_",
         extra="ignore"
     )

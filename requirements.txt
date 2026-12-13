@@ -4,6 +4,7 @@ pydantic==2.7.0
 pydantic-settings==2.14.2
 httpx==0.25.1
 cashews>=7.4.4
+google-cloud-firestore>=2.16.0
 
 # build support:
 ruff>=0.16

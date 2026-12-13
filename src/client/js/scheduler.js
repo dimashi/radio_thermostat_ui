@@ -1,23 +1,35 @@
 function scheduler() {
     return {
-        days: {},
-        originalDays: {},
-        state: null,
-        showOtherFields: false,
+        // Flags for loading state of the schedule, state, and saved schedules:
         scheduleLoaded: true,
         stateLoaded: true,
+        savedSchedulesLoaded: true,
+
+        // Loaded data:
+        days: {},
+        originalDays: {},
+        savedSchedules: {},
+        state: null,
+        showOtherFields: false,
+
+        saveAsScheduleName: '',
+        
+        // Flags for saving and uploading data:
         savingSchedule: false,
+        savingScheduleAs: false,
+
         scheduleSaveMessage: '',
+        savingScheduleAsMessage: '',
         loadingProgressDelayMs: 1000,
-        // Defaults (kept simple; schedule will be populated from server)
-        defaultSlot: { time: '00:00', temp: '0' },
-        defaultSlots: [ { time: '00:00', temp: '0' }, { time: '00:00', temp: '0' }, { time: '00:00', temp: '0' }, { time: '00:00', temp: '0' } ],
-        defaultDays: { 'Mon': [], 'Tue': [], 'Wed': [], 'Thu': [], 'Fri': [], 'Sat': [], 'Sun': [] },
+
         async init() {
             const schedulePromise = this.loadSchedule();
+            const savedSchedulesPromise = this.loadSavedSchedules();
             await this.loadState();
+            await savedSchedulesPromise;
             await schedulePromise;
         },
+
         async loadSchedule() {
             const loadingTimer = setTimeout(() => {
                 this.scheduleLoaded = false;
@@ -34,6 +46,43 @@ function scheduler() {
                 this.scheduleLoaded = true;
             }
         },
+
+        async loadSavedSchedules() {
+            const loadingTimer = setTimeout(() => {
+                this.savedSchedulesLoaded = false;
+            }, this.loadingProgressDelayMs);
+            try {
+                const response = await fetch('/api/saved_schedules');
+                if (response.ok) {
+                    this.savedSchedules = await response.json();
+                } else { this.savedSchedules = {}; }
+            } catch (error) { console.error('Error loading saved schedules:', error); this.savedSchedules = {}; }
+            finally {
+                clearTimeout(loadingTimer);
+                this.savedSchedulesLoaded = true;
+            }
+        },
+
+        async loadSavedSchedule(name) {
+            const scheduleData = this.savedSchedules[name];
+            if (scheduleData) {
+                this.days = JSON.parse(JSON.stringify(scheduleData));
+            }
+        },
+
+        getSavedScheduleName() {
+            const getScheduleKey = schedule => JSON.stringify(
+                Object.keys(schedule).sort().map(day => [
+                    day,
+                    schedule[day].map(slot => [slot.time, Number(slot.temp)])
+                ])
+            );
+            const currentScheduleKey = getScheduleKey(this.days);
+            return Object.entries(this.savedSchedules).find(
+                ([, schedule]) => getScheduleKey(schedule) === currentScheduleKey
+            )?.[0] ?? null;
+        },
+
         async loadState() {
             const loadingTimer = setTimeout(() => {
                 this.stateLoaded = false;
@@ -48,6 +97,7 @@ function scheduler() {
                 this.stateLoaded = true;
             }
         },
+
         getOriginalValue(day, index, field) {
             let value = this.originalDays[day]?.[index]?.[field] || '';
             if (value && field === 'time') {
@@ -59,7 +109,11 @@ function scheduler() {
             }
             return value; 
         },
-        hasChanged(day, index, field) { return this.days[day]?.[index]?.[field] != this.originalDays[day]?.[index]?.[field]; },
+        
+        hasChanged(day, index, field) { 
+            return this.days[day]?.[index]?.[field] != this.originalDays[day]?.[index]?.[field]; 
+        },
+        
         getThermostatToServerTimeDiff() {
             if (!this.state?.time || !this.state?.server_time) return '';
             const thermostatMinutes = this.state.time.hour * 60 + this.state.time.minute;
@@ -68,17 +122,19 @@ function scheduler() {
             if (diff > 12 * 60) diff = 24 * 60 - diff;
             return diff;
         },
+
         getTimeDiffClass() {
             const diff = this.getThermostatToServerTimeDiff();
             if (diff < 1) return 'time-sync-green';
             if (diff < 15) return 'time-sync-yellow';
             return 'time-sync-red';
         },
+
         async submitSchedule() {
-            if (this.savingSchedule) return;
+            if (this.savingSchedule)
+                return;
 
             this.savingSchedule = true;
-            this.scheduleSaveMessage = 'Saving schedule...';
             try {
                 const response = await fetch('/api/schedule', {
                     method: 'PUT',
@@ -86,17 +142,42 @@ function scheduler() {
                     body: JSON.stringify(this.days)
                 });
                 if (!response.ok) {
-                    this.scheduleSaveMessage = `Could not save schedule: ${response.statusText || response.status}`;
+                    alert(`Could not send schedule: ${response.statusText || response.status}`);
                     return;
                 }
 
                 this.originalDays = JSON.parse(JSON.stringify(this.days));
-                this.scheduleSaveMessage = 'Schedule saved.';
             } catch (error) {
                 console.error('Error saving schedule:', error);
-                this.scheduleSaveMessage = 'Could not save schedule. Check your connection and try again.';
+                alert('Could not send schedule. Check your connection and try again.');
             } finally {
                 this.savingSchedule = false;
+            }
+        },
+
+        async saveScheduleAs() {
+            if (this.savingScheduleAs)
+                return;
+
+            this.savingScheduleAs = true;
+            try {
+                const response = await fetch(`/api/schedule/${this.saveAsScheduleName}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(this.days)
+                });
+                if (!response.ok) {
+                    alert(`Could not save schedule: ${response.statusText || response.status}`);
+                    return;
+                }
+
+                this.originalDays = JSON.parse(JSON.stringify(this.days));
+                await this.loadSavedSchedules();
+            } catch (error) {
+                console.error('Error saving schedule:', error);
+                alert('Could not save schedule. Check your connection and try again.');
+            } finally {
+                this.savingScheduleAs = false;
             }
         }
     };

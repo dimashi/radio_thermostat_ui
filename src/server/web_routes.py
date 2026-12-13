@@ -5,7 +5,8 @@ from fastapi.responses import RedirectResponse, StreamingResponse
 
 from server.web_asset_repository import WebAssetRepository
 
-router = APIRouter(tags=["Web Pages"])
+webRouter = APIRouter(tags=["Web Pages"])
+router = webRouter
 
 BASE_DIR = Path(__file__).parent.parent
 CLIENT_PATH = BASE_DIR / "client"

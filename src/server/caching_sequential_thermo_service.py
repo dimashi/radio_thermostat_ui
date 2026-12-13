@@ -5,8 +5,8 @@ from typing import Any
 
 from config.settings import settings
 
+from .interfaces import ThermoServiceInterface
 from .schedule_dto import ScheduleData
-from .server_interface import ServerInterface
 from .state_dto import StateDTO, TimeInfo
 
 logger = logging.getLogger(__name__)
@@ -20,12 +20,16 @@ class CacheItem:
         return self.expireTime < datetime.now().astimezone()
         
 
-class CachingSequentialServer(ServerInterface):
-    def __init__(self, server: ServerInterface, refresh_interval: float = 60.0):
+class CachingSequentialThermoService(ThermoServiceInterface):
+    def __init__(
+        self,
+        service: ThermoServiceInterface,
+        refresh_interval: float = 60.0,
+    ):
         if refresh_interval <= 0:
             raise ValueError("refresh_interval must be greater than zero")
 
-        self.server = server
+        self.service = service
         self._refresh_interval = refresh_interval
         self._lock = asyncio.Lock()
         self._cached_schedule: CacheItem | None = None
@@ -47,6 +51,9 @@ class CachingSequentialServer(ServerInterface):
                 await task
             except asyncio.CancelledError:
                 pass
+
+    async def aclose(self) -> None:
+        await self.stop_background_refresh()
 
     async def _refresh_cache_loop(self) -> None:
         while True:
@@ -71,24 +78,26 @@ class CachingSequentialServer(ServerInterface):
         
         async with self._lock:
             if self._cached_schedule is None or self._cached_schedule.is_expired():
-                self._cached_schedule = CacheItem(await self.server.get_thermostat_schedule())
+                self._cached_schedule = CacheItem(await self.service.get_thermostat_schedule())
 
         return self._cached_schedule.data
+    
 
     async def update_thermostat_schedule(self, schedule_data: ScheduleData) -> Any:
         async with self._lock:
-            result = await self.server.update_thermostat_schedule(schedule_data)
+            result = await self.service.update_thermostat_schedule(schedule_data)
             self._cached_schedule = CacheItem(schedule_data)
             return result
+        
 
     async def set_time(self, time_info: TimeInfo) -> Any:
         async with self._lock:
-            return await self.server.set_time(time_info)
+            return await self.service.set_time(time_info)
 
 
     async def set_current_time(self) -> Any:
         async with self._lock:
-            return await self.server.set_current_time()
+            return await self.service.set_current_time()
         
 
     async def get_state(self, checkExpired: bool = False) -> StateDTO:
@@ -97,7 +106,7 @@ class CachingSequentialServer(ServerInterface):
         
         async with self._lock:
             if self._cached_state is None or self._cached_state.is_expired():
-                self._cached_state = CacheItem(await self.server.get_state())
+                self._cached_state = CacheItem(await self.service.get_state())
                 self.sync_time_if_needed()
 
         return self._cached_state.data

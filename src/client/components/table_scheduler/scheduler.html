@@ -64,6 +64,21 @@
     
     <section class="panel" x-show="scheduleLoaded" :aria-busy="savingSchedule">
         <h2 class="panel-title">Thermostat Schedule</h2>
+
+        <div class="saved-schedule-control">
+            <label for="saved-schedule-select">Saved schedule:</label>
+            <select id="saved-schedule-select" class="saved-schedule-select"
+                    :value="getSavedScheduleName() || ''"
+                    @change="loadSavedSchedule($event.target.value)">
+                <option value="" disabled
+                        :hidden="getSavedScheduleName() !== null">
+                    No saved schedule matches
+                </option>
+                <template x-for="(schedule, name) in savedSchedules" :key="name">
+                    <option :value="name" x-text="name"></option>
+                </template>
+            </select>
+        </div>
         
         <ul class="schedule-list">
             <template x-for="(array, key) in days" :key="key">
@@ -92,9 +107,13 @@
         <div class="submit-row">
             <button class="submit-button" @click="submitSchedule()" :disabled="savingSchedule" :aria-busy="savingSchedule">
                 <span class="save-spinner" x-show="savingSchedule" aria-hidden="true"></span>
-                <span x-text="savingSchedule ? 'Saving...' : 'Submit Schedule'"></span>
+                <span x-text="savingSchedule ? 'Uploading to Thermostat...' : 'Upload to Thermostat'"></span>
             </button>
-            <span class="save-status" role="status" aria-live="polite" x-text="scheduleSaveMessage"></span>
+            <button class="submit-button" @click="saveScheduleAs()" :disabled="savingScheduleAs" :aria-busy="savingScheduleAs">
+                <span class="save-spinner" x-show="savingScheduleAs" aria-hidden="true"></span>
+                <span x-text="savingScheduleAs ? 'Saving...' : 'Save As'"></span>
+            </button>
+            <input type="text" class="saved-schedule-select" x-model="saveAsScheduleName" placeholder="Enter schedule name" aria-label="Schedule name to save as">
         </div>
     </section>
 </main>

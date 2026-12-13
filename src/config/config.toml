@@ -1,0 +1,21 @@
+[routes]
+"/api" = "apiRouter"
+"/" = "webRouter"
+"/ver" = "webRouter"
+
+[instances.apiRouter]
+module = "server.api_routes"
+variable = "apiRouter"
+
+[instances.webRouter]
+module = "server.web_routes"
+variable = "webRouter"
+
+[instances.ThermoServiceInterface]
+module = "server.caching_sequential_thermo_service"
+type = "CachingSequentialThermoService"
+dependencies = { service = "ThermoService" }
+ 
+[instances.ThermoService]
+module = "server.thermo_service"
+type = "ThermoService"
