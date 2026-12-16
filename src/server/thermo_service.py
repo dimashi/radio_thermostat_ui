@@ -1,17 +1,14 @@
 import asyncio
 import datetime
-import json
 import logging
 from pathlib import Path
-from typing import Any
 
-from pydantic import ValidationError
-
+from config.settings import Settings
 from thermostat.radio_thermo_api_client import RadioThermoApiClient
 
 from .dto_converter import DtoConverter
-from .schedule_dto import ScheduleData
 from .interfaces import ThermoServiceInterface
+from .schedule_dto import ScheduleData
 from .state_dto import TimeInfo
 
 logging.basicConfig(
@@ -25,8 +22,8 @@ SAVED_SCHEDULES_DIR = Path(__file__).resolve().parents[2] / "saved_schedules"
 
 
 class ThermoService(ThermoServiceInterface):
-    def __init__(self):
-        self.thermostat = RadioThermoApiClient()
+    def __init__(self, settings: Settings):
+        self.thermostat = RadioThermoApiClient(settings)
 
 
     async def get_thermostat_schedule(self):

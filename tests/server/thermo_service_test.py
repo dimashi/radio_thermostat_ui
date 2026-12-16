@@ -4,6 +4,7 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
+from config.settings import Settings
 from server.schedule_dto import ScheduleData, TimeSlot
 from server.state_dto import StateDTO, TimeInfo
 from server.thermo_service import ThermoService
@@ -14,10 +15,15 @@ from thermostat.radio_thermo_state_dto import (
 )
 
 
+def make_thermo_service():
+    settings = Settings.model_construct(thermostat_url="http://thermostat/")
+    return ThermoService(settings)
+
+
 @pytest.mark.asyncio
 async def test_get_thermostat_schedule():
     # Arrange
-    server = ThermoService()
+    server = make_thermo_service()
     
     # Create mock program data
     mock_program = RadioThermoProgramDto(root={
@@ -49,7 +55,7 @@ async def test_get_thermostat_schedule():
 @pytest.mark.asyncio
 async def test_update_thermostat_schedule():
     # Arrange
-    server = ThermoService()
+    server = make_thermo_service()
     
     schedule_data = ScheduleData(
         Mon=[TimeSlot(time="07:30", temp=72.0)]
@@ -73,7 +79,7 @@ async def test_update_thermostat_schedule():
 @pytest.mark.asyncio
 async def test_set_time():
     # Arrange
-    server = ThermoService()
+    server = make_thermo_service()
     
     time_info = TimeInfo(day="Mon", hour=14, minute=30)
     server.thermostat.set_time = AsyncMock(return_value={"success": True})
@@ -90,7 +96,7 @@ async def test_set_time():
 
 @pytest.mark.asyncio
 async def test_set_current_time():
-    server = ThermoService()
+    server = make_thermo_service()
     fixed_now = datetime(2026, 9, 21, 14, 30, tzinfo=timezone.utc)
     local_now = fixed_now.astimezone()
     server.thermostat.set_time = AsyncMock(return_value={"success": True})
@@ -110,7 +116,7 @@ async def test_set_current_time():
 @pytest.mark.asyncio
 async def test_get_state_in_sync():
     # Arrange
-    server = ThermoService()
+    server = make_thermo_service()
     
     # Monday at 14:30
     mock_now = datetime(2026, 9, 21, 14, 30)  # September 21, 2026 is a Monday (weekday=0)
@@ -154,7 +160,7 @@ async def test_get_state_in_sync():
 @pytest.mark.asyncio
 async def test_get_state_out_of_sync():
     # Arrange
-    server = ThermoService()
+    server = make_thermo_service()
     
     # Monday at 14:30
     mock_now = datetime(2026, 9, 21, 14, 30)  # September 21, 2026 is a Monday

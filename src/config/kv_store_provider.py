@@ -1,14 +1,20 @@
 import logging
-from typing import Any, Type
-from google.cloud import datastore
-from google.auth.exceptions import DefaultCredentialsError
+from typing import Any
+
 from google.api_core.exceptions import GoogleAPIError
+from google.auth.exceptions import DefaultCredentialsError
+from google.cloud import datastore
 from pydantic_settings import BaseSettings, PydanticBaseSettingsSource
 
 logger = logging.getLogger(__name__)
 
 class FirestoreSettingsSource(PydanticBaseSettingsSource):
-    def __init__(self, settings_cls: Type[BaseSettings], collection: str, doc_id: str):
+    def __init__(
+        self,
+        settings_cls: type[BaseSettings],
+        collection: str,
+        doc_id: str,
+    ):
         super().__init__(settings_cls)
         self.collection = collection
         self.doc_id = doc_id

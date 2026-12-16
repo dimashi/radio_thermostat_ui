@@ -28,3 +28,8 @@ Startup time on raspberry pi4 as measured by tools/startup_time.sh:
 real    0m3.466s
 user    0m1.336s
 sys     0m1.048s
+
+12/12/2026, after adding factory and config file for routers and thermo service class
+real    0m3.600s
+user    0m1.307s
+sys     0m1.078s

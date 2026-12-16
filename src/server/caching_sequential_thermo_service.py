@@ -3,7 +3,7 @@ import logging
 from datetime import datetime, timedelta
 from typing import Any
 
-from config.settings import settings
+from config.settings import Settings
 
 from .interfaces import ThermoServiceInterface
 from .schedule_dto import ScheduleData
@@ -12,9 +12,9 @@ from .state_dto import StateDTO, TimeInfo
 logger = logging.getLogger(__name__)
 
 class CacheItem:
-    def __init__(self, data):
+    def __init__(self, data, cache_ttl_seconds: int):
         self.data = data
-        self.expireTime = datetime.now().astimezone() + timedelta(seconds=settings.cache_ttl_seconds)
+        self.expireTime = datetime.now().astimezone() + timedelta(seconds=cache_ttl_seconds)
 
     def is_expired(self) -> bool:
         return self.expireTime < datetime.now().astimezone()
@@ -24,12 +24,14 @@ class CachingSequentialThermoService(ThermoServiceInterface):
     def __init__(
         self,
         service: ThermoServiceInterface,
+        settings: Settings,
         refresh_interval: float = 60.0,
     ):
         if refresh_interval <= 0:
             raise ValueError("refresh_interval must be greater than zero")
 
         self.service = service
+        self.settings = settings
         self._refresh_interval = refresh_interval
         self._lock = asyncio.Lock()
         self._cached_schedule: CacheItem | None = None
@@ -67,7 +69,7 @@ class CachingSequentialThermoService(ThermoServiceInterface):
                 logger.exception("Failed to refresh thermostat cache")
 
             try:
-                await asyncio.sleep(settings.cache_ttl_seconds / 10)
+                await asyncio.sleep(self.settings.cache_ttl_seconds / 10)
             except asyncio.CancelledError:
                 logger.info("Background refresh task cancelled while sleeping")
                 raise
@@ -78,7 +80,10 @@ class CachingSequentialThermoService(ThermoServiceInterface):
         
         async with self._lock:
             if self._cached_schedule is None or self._cached_schedule.is_expired():
-                self._cached_schedule = CacheItem(await self.service.get_thermostat_schedule())
+                self._cached_schedule = CacheItem(
+                    await self.service.get_thermostat_schedule(),
+                    self.settings.cache_ttl_seconds,
+                )
 
         return self._cached_schedule.data
     
@@ -86,7 +91,10 @@ class CachingSequentialThermoService(ThermoServiceInterface):
     async def update_thermostat_schedule(self, schedule_data: ScheduleData) -> Any:
         async with self._lock:
             result = await self.service.update_thermostat_schedule(schedule_data)
-            self._cached_schedule = CacheItem(schedule_data)
+            self._cached_schedule = CacheItem(
+                schedule_data,
+                self.settings.cache_ttl_seconds,
+            )
             return result
         
 
@@ -106,7 +114,10 @@ class CachingSequentialThermoService(ThermoServiceInterface):
         
         async with self._lock:
             if self._cached_state is None or self._cached_state.is_expired():
-                self._cached_state = CacheItem(await self.service.get_state())
+                self._cached_state = CacheItem(
+                    await self.service.get_state(),
+                    self.settings.cache_ttl_seconds,
+                )
                 self.sync_time_if_needed()
 
         return self._cached_state.data

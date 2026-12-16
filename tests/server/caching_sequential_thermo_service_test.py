@@ -4,10 +4,16 @@ from unittest.mock import AsyncMock
 
 import pytest
 
+from config.settings import Settings
 from server.caching_sequential_thermo_service import CachingSequentialThermoService
 from server.interfaces import ThermoServiceInterface
 from server.schedule_dto import ScheduleData, TimeSlot
 from server.state_dto import StateDTO, TimeInfo
+
+
+def make_caching_service(server, cache_ttl_seconds=60):
+    settings = Settings.model_construct(cache_ttl_seconds=cache_ttl_seconds)
+    return CachingSequentialThermoService(server, settings)
 
 
 def make_state(temp: float) -> StateDTO:
@@ -34,7 +40,7 @@ async def test_schedule_reads_are_cached():
     server.get_thermostat_schedule.return_value = ScheduleData(
         Mon=[TimeSlot(time="06:00", temp=68.0)]
     )
-    caching_server = CachingSequentialThermoService(server)
+    caching_server = make_caching_service(server)
 
     first_read = await caching_server.get_thermostat_schedule()
     second_read = await caching_server.get_thermostat_schedule()
@@ -51,7 +57,7 @@ async def test_successful_schedule_update_refreshes_cache():
     updated_schedule = ScheduleData(
         Tue=[TimeSlot(time="07:30", temp=70.0)]
     )
-    caching_server = CachingSequentialThermoService(server)
+    caching_server = make_caching_service(server)
 
     result = await caching_server.update_thermostat_schedule(updated_schedule)
     cached_schedule = await caching_server.get_thermostat_schedule()
@@ -80,7 +86,7 @@ async def test_server_operations_are_serialized():
         active_calls -= 1
 
     server.set_time.side_effect = set_time
-    caching_server = CachingSequentialThermoService(server)
+    caching_server = make_caching_service(server)
     time_info = TimeInfo(day="Mon", hour=12, minute=0)
 
     first_task = asyncio.create_task(caching_server.set_time(time_info))
@@ -97,10 +103,7 @@ async def test_server_operations_are_serialized():
 
 
 @pytest.mark.asyncio
-async def test_background_refresh_updates_schedule_and_state_cache(monkeypatch):
-    monkeypatch.setattr(
-        "server.caching_sequential_thermo_service.settings.cache_ttl_seconds", 0.01
-    )
+async def test_background_refresh_updates_schedule_and_state_cache():
     server = AsyncMock(spec=ThermoServiceInterface)
     schedules = [
         ScheduleData(Mon=[TimeSlot(time="06:00", temp=68.0)]),
@@ -119,7 +122,7 @@ async def test_background_refresh_updates_schedule_and_state_cache(monkeypatch):
         return states[min(state_calls - 1, 1)]
 
     server.get_state.side_effect = mark_second_refresh
-    caching_server = CachingSequentialThermoService(server)
+    caching_server = make_caching_service(server, cache_ttl_seconds=0.01)
 
     await caching_server.start_background_refresh()
     try:
@@ -146,7 +149,7 @@ async def test_stopping_refresh_during_sleep_logs_cancellation(caplog):
         return make_state(68.0)
 
     server.get_state.side_effect = get_state
-    caching_server = CachingSequentialThermoService(server)
+    caching_server = make_caching_service(server)
     caplog.set_level(
         logging.INFO,
         logger="server.caching_sequential_thermo_service",

@@ -19,6 +19,7 @@ class InstanceSettings(BaseModel):
 
 class Settings(BaseSettings):
     use_kv_store: bool = False
+    database_id: str = "(default)"
     thermostat_url: str = "http://thermostat-22-33-6A/"
     timeout: float = 5.0
     retry_attempts: int = 3
@@ -68,5 +69,3 @@ class Settings(BaseSettings):
             TomlConfigSettingsSource(settings_cls),
             init_settings,
         )
-
-settings = Settings()

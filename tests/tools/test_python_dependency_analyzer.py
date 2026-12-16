@@ -1,15 +1,9 @@
 import importlib.machinery
-import sys
+from modulefinder import ModuleFinder
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-
-TOOLS_PATH = Path(__file__).resolve().parents[2] / "tools"
-sys.path.insert(0, str(TOOLS_PATH))
-
-from modulefinder import ModuleFinder
-
 import python_dependency_analyzer as analyzer_module
 from python_dependency_analyzer import (
     PythonDependencyAnalyzer,
@@ -49,6 +43,127 @@ def test_finds_project_python_files_only(tmp_path, monkeypatch):
     assert analyzer.python_files == {entrypoint.resolve(), local_module.resolve()}
 
 
+def test_finds_configured_modules_and_their_dependencies(tmp_path, monkeypatch):
+    src_path = tmp_path / "src"
+    entrypoint = src_path / "thermo_ui_app.py"
+    entrypoint.parent.mkdir(parents=True)
+    entrypoint.touch()
+
+    config_path = src_path / "config" / "custom.toml"
+    config_path.parent.mkdir()
+    config_path.write_text(
+        '[instances.router]\nmodule = "configured.router"\nvariable = "router"\n'
+        '[instances.service]\nmodule = "configured.service"\ntype = "Service"\n',
+        encoding="utf-8",
+    )
+
+    configured_package = src_path / "configured"
+    configured_package.mkdir()
+    (configured_package / "__init__.py").touch()
+    configured_module = configured_package / "router.py"
+    configured_module.touch()
+    service_module = configured_package / "service.py"
+    service_module.write_text(
+        "import google\nfrom configured import helper\n",
+        encoding="utf-8",
+    )
+    dependency_module = configured_package / "helper.py"
+    dependency_module.touch()
+    namespace_root = tmp_path / "site-packages"
+    (namespace_root / "google").mkdir(parents=True)
+    monkeypatch.syspath_prepend(str(namespace_root))
+
+    analyzer = PythonDependencyAnalyzer(tmp_path)
+
+    analyzer.find_local_python_files("config/custom.toml")
+
+    assert {
+        entrypoint.resolve(),
+        configured_module.resolve(),
+        service_module.resolve(),
+        dependency_module.resolve(),
+    } <= analyzer.python_files
+    assert analyzer.referenced_files == {config_path.resolve()}
+
+
+def test_finds_requirement_for_configured_third_party_module(tmp_path, monkeypatch):
+    src_path = tmp_path / "src"
+    entrypoint = src_path / "thermo_ui_app.py"
+    entrypoint.parent.mkdir(parents=True)
+    entrypoint.touch()
+    config_path = src_path / "config" / "config.toml"
+    config_path.parent.mkdir()
+    config_path.write_text(
+        '[instances.firestore]\nmodule = "google.cloud.firestore"\n',
+        encoding="utf-8",
+    )
+
+    site_packages = tmp_path / "site-packages"
+    firestore_module = (
+        site_packages / "google" / "cloud" / "firestore" / "__init__.py"
+    )
+    firestore_module.parent.mkdir(parents=True)
+    firestore_module.touch()
+    firestore_distribution = SimpleNamespace(
+        files=[Path("google/cloud/firestore/__init__.py")],
+        metadata={"Name": "google-cloud-firestore"},
+        locate_file=lambda file: site_packages / file,
+    )
+    auth_distribution = SimpleNamespace(
+        files=[Path("google/auth/__init__.py")],
+        metadata={"Name": "google-auth"},
+        locate_file=lambda file: site_packages / file,
+    )
+
+    class FakeModuleFinder:
+        def __init__(self):
+            self.modules = {
+                "app": SimpleNamespace(__file__=str(entrypoint)),
+            }
+
+        def run_script(self, _entrypoint):
+            pass
+
+        def import_hook(self, _module_name):
+            raise AssertionError("Installed modules should not use ModuleFinder")
+
+    monkeypatch.setattr(analyzer_module, "_DiagnosticModuleFinder", FakeModuleFinder)
+    monkeypatch.setattr(
+        analyzer_module.importlib.util,
+        "find_spec",
+        lambda _module_name: SimpleNamespace(
+            origin=str(firestore_module),
+            submodule_search_locations=None,
+        ),
+    )
+    monkeypatch.setattr(
+        analyzer_module.importlib.metadata,
+        "packages_distributions",
+        lambda: {"google": ["google-cloud-firestore", "google-auth"]},
+    )
+    monkeypatch.setattr(
+        analyzer_module.importlib.metadata,
+        "distribution",
+        lambda name: {
+            "google-cloud-firestore": firestore_distribution,
+            "google-auth": auth_distribution,
+        }[name],
+    )
+
+    analyzer = PythonDependencyAnalyzer(tmp_path)
+    analyzer.find_local_python_files()
+    requirements_file = tmp_path / "requirements.txt"
+    requirements_file.write_text(
+        "google-cloud-firestore>=2.16.0\ngoogle-auth>=2.0\n",
+        encoding="utf-8",
+    )
+
+    assert analyzer.external_imports == {"google-cloud-firestore"}
+    assert analyzer.get_used_requirements(requirements_file) == [
+        "google-cloud-firestore>=2.16.0"
+    ]
+
+
 def test_diagnostic_finder_names_namespace_package(monkeypatch):
     def raise_attribute_error(_self, _name, _path, _parent=None):
         raise AttributeError("loader is None")
@@ -63,7 +178,7 @@ def test_diagnostic_finder_names_namespace_package(monkeypatch):
     finder = _DiagnosticModuleFinder()
     parent = SimpleNamespace(__name__="parent")
 
-    with pytest.raises(AttributeError, match="namespace package 'parent.config'"):
+    with pytest.raises(ImportError, match="namespace package 'parent.config'"):
         finder.find_module("config", [], parent)
 
 

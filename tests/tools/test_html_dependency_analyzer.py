@@ -1,9 +1,3 @@
-import sys
-from pathlib import Path
-
-TOOLS_PATH = Path(__file__).resolve().parents[2] / "tools"
-sys.path.insert(0, str(TOOLS_PATH))
-
 from html_dependency_analyzer import HtmlDependencyAnalyzer
 
 

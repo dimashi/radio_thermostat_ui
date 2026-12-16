@@ -34,8 +34,7 @@ class Factory:
                     f"'{type_name}'"
                 )
 
-        self._routers: dict[str, APIRouter] = {}
-        self._instances: dict[str, object] = {}
+        self._instances: dict[str, object] = {"Settings": self.settings}
         self._creating_instances: set[str] = set()
         self._instance_lock = RLock()
         self._loaded_router_types: set[str] = set()
@@ -53,7 +52,9 @@ class Factory:
             raise TypeError(
                 f"Router type '{type_name}' must resolve to an APIRouter instance"
             )
+        logger.info("Created router instance of type %s", type_name)
         return router
+    
 
     def create_instance(self, instance_type: type[T] | str) -> T:
         type_name = (
@@ -66,10 +67,12 @@ class Factory:
         with self._instance_lock:
             return cast(T, self._create_instance(type_name))
 
+
     def _create_instance(self, type_name: str) -> object:
         instance = self._instances.get(type_name)
         if instance is not None:
             return instance
+        
         if type_name in self._creating_instances:
             raise ValueError(f"Circular dependency while creating '{type_name}'")
 
@@ -91,22 +94,35 @@ class Factory:
         self._creating_instances.add(type_name)
         try:
             dependencies = {
-                parameter: self.create_instance(dependency_type)
+                parameter: self._resolve_dependency(dependency_type)
                 for parameter, dependency_type in definition.dependencies.items()
             }
             instance = implementation(**dependencies)
         finally:
             self._creating_instances.remove(type_name)
 
+        logger.info("Created instance of type %s", type_name)
         self._instances[type_name] = instance
         return instance
 
+    def _resolve_dependency(self, dependency_type: str) -> object:
+        settings_prefix = "Settings."
+        if dependency_type.startswith(settings_prefix):
+            setting_name = dependency_type.removeprefix(settings_prefix)
+            if not setting_name or not hasattr(self.settings, setting_name):
+                raise ValueError(
+                    f"Unknown settings dependency '{dependency_type}'"
+                )
+            return getattr(self.settings, setting_name)
+        return self.create_instance(dependency_type)
+
     async def aclose(self) -> None:
-        instances = (*self._routers.values(), *self._instances.values())
-        for instance in instances:
+        for instance in self._instances.values():
             close = getattr(instance, "aclose", None)
             if close is not None:
+                logger.info("Closing instance %s", type(instance).__name__)
                 await close()
+        self._instances.clear()
 
     async def ensure_router_added(self, app: FastAPI, request: Request) -> None:
         if not self.routes:
@@ -129,10 +145,14 @@ class Factory:
             if type_name in self._loaded_router_types:
                 return
 
-            instance = self._routers.get(type_name)
+            instance = self._instances.get(type_name)
             if instance is None:
                 instance = self._create_router(type_name)
-                self._routers[type_name] = instance
+                self._instances[type_name] = instance
+            elif not isinstance(instance, APIRouter):
+                raise TypeError(
+                    f"Router type '{type_name}' must resolve to an APIRouter instance"
+                )
             app.include_router(instance)
             self._loaded_router_types.add(type_name)
             logger.info("Router added: %s by request %s", type_name, request.url.path)

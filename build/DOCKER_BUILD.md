@@ -85,6 +85,32 @@ docker run -p 8080:8080 radio-thermostat-ui:latest
 
 The application will be available at `http://localhost:8080`
 
+### Firestore credentials
+
+When running the app directly as the `pi` user, set the credential file path in
+that user's login environment (for example, in `~/.profile`):
+
+```bash
+export GOOGLE_APPLICATION_CREDENTIALS=/home/pi/.gcloud/secrets/home-project/pi-daemon-key.json
+```
+
+For a systemd service, set `GOOGLE_APPLICATION_CREDENTIALS` in the service
+environment; systemd does not load `~/.profile`.
+
+Do not copy the service-account key into the image or pass it as a Docker build
+argument. Mount it read-only when starting the container and set the variable to
+its container path:
+
+```bash
+docker run -p 8080:8080 \
+  -v /home/pi/.gcloud/secrets/home-project/pi-daemon-key.json:/run/secrets/firestore-key.json:ro \
+  -e GOOGLE_APPLICATION_CREDENTIALS=/run/secrets/firestore-key.json \
+  radio-thermostat-ui:latest
+```
+
+On Google Cloud, attach a service account to the workload and omit the variable;
+the Firestore client will use Application Default Credentials.
+
 ### With thermostat configuration
 ```bash
 docker run -p 8080:8080 radio-thermostat-ui:latest

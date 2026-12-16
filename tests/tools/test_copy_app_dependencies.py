@@ -1,9 +1,4 @@
-import sys
-from pathlib import Path
 from unittest.mock import Mock
-
-TOOLS_PATH = Path(__file__).resolve().parents[2] / "tools"
-sys.path.insert(0, str(TOOLS_PATH))
 
 from copy_app_dependencies import DependencyAnalyzer
 
@@ -26,15 +21,23 @@ def test_find_html_files_delegates_between_analyzers(tmp_path):
 
 def test_generate_artifacts_list_combines_analyzer_results(tmp_path):
     python_file = tmp_path / "src" / "server.py"
+    config_file = tmp_path / "src" / "config" / "config.toml"
     html_file = tmp_path / "src" / "client" / "index.html"
+    config_file.parent.mkdir(parents=True)
+    config_file.touch()
     python_analyzer = Mock()
     python_analyzer.python_files = {python_file}
+    python_analyzer.referenced_files = {config_file}
     analyzer = DependencyAnalyzer(tmp_path, python_analyzer, Mock())
     analyzer.html_files = {html_file}
 
     artifacts = analyzer.generate_artifacts_list(tmp_path / "artifacts.txt")
 
-    assert artifacts == ["src/server.py", "src/client/index.html"]
+    assert artifacts == [
+        "src/server.py",
+        "src/config/config.toml",
+        "src/client/index.html",
+    ]
 
 
 def test_run_orchestrates_analyzers_and_generates_minimal_requirements(tmp_path):
@@ -47,6 +50,7 @@ def test_run_orchestrates_analyzers_and_generates_minimal_requirements(tmp_path)
 
     python_analyzer = Mock()
     python_analyzer.python_files = {python_file}
+    python_analyzer.referenced_files = set()
     python_analyzer.asset_files = {html_file}
     python_analyzer.external_imports = {"fastapi"}
     python_analyzer.missing_references = []
@@ -55,12 +59,19 @@ def test_run_orchestrates_analyzers_and_generates_minimal_requirements(tmp_path)
     html_analyzer = Mock()
     html_analyzer.dependency_files = {html_file}
     html_analyzer.missing_references = []
-    analyzer = DependencyAnalyzer(tmp_path, python_analyzer, html_analyzer)
+    analyzer = DependencyAnalyzer(
+        tmp_path,
+        python_analyzer,
+        html_analyzer,
+        config_file_name="config/custom.toml",
+    )
     analyzer.copy_to_dist = Mock()
 
     analyzer.run()
 
-    python_analyzer.find_local_python_files.assert_called_once_with()
+    python_analyzer.find_local_python_files.assert_called_once_with(
+        "config/custom.toml"
+    )
     python_analyzer.analyze_python_imports.assert_called_once_with()
     python_analyzer.find_asset_files.assert_called_once_with()
     html_analyzer.find_dependencies.assert_called_once_with({html_file})

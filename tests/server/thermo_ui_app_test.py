@@ -18,6 +18,7 @@ def test_create_app_uses_factory_in_middleware(monkeypatch):
 
     assert isinstance(app, FastAPI)
     assert app.state.factory is factory
+    assert app.state.settings is factory.settings
     with TestClient(app) as client:
         response = client.get("/not-found")
 

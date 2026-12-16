@@ -25,6 +25,7 @@ def create_app() -> FastAPI:
 
     factory = Factory()
     app.state.factory = factory
+    app.state.settings = factory.settings
 
     @app.middleware("http")
     async def load_routers_on_demand(request: Request, call_next):

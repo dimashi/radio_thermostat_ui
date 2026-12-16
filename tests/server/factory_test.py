@@ -96,6 +96,7 @@ async def test_toml_config_loads_module_router_variables_and_reuses_type():
     app = FastAPI()
     factory = Factory()
 
+    assert factory.settings.database_id == "(default)"
     await factory.ensure_router_added(app, make_request("/api/schedule"))
     await factory.ensure_router_added(app, make_request("/"))
 
@@ -128,6 +129,7 @@ async def test_aclose_closes_loaded_router(monkeypatch):
     factory = Factory(settings=make_settings({"/": "webRouter"}))
 
     await factory.ensure_router_added(FastAPI(), make_request("/"))
+    assert factory.create_instance("webRouter") is router
     await factory.aclose()
 
     router.aclose.assert_awaited_once_with()
@@ -138,8 +140,9 @@ def test_create_instance_injects_and_caches_configured_dependencies(monkeypatch)
         pass
 
     class CachingService:
-        def __init__(self, server):
+        def __init__(self, server, settings):
             self.server = server
+            self.settings = settings
 
     module = SimpleNamespace(
         BaseService=BaseService,
@@ -149,12 +152,16 @@ def test_create_instance_injects_and_caches_configured_dependencies(monkeypatch)
     monkeypatch.setattr(factory_module.importlib, "import_module", importer)
     settings = Settings.model_construct(
         routes={},
+        database_id="test-database",
         instances={
             "ThermoServiceInterface": InstanceSettings(
                 module="test_services",
                 variable=None,
                 type="CachingService",
-                dependencies={"server": "ThermoService"},
+                dependencies={
+                    "server": "ThermoService",
+                    "settings": "Settings",
+                },
             ),
             "ThermoService": InstanceSettings(
                 module="test_services",
@@ -169,10 +176,63 @@ def test_create_instance_injects_and_caches_configured_dependencies(monkeypatch)
 
     assert isinstance(service, CachingService)
     assert isinstance(service.server, BaseService)
+    assert service.settings is settings
     assert factory.create_instance("ThermoServiceInterface") is service
     importer.assert_has_calls(
         [call("test_services"), call("test_services")]
     )
+
+
+def test_factory_shares_one_dependency_instance_across_repositories(monkeypatch):
+    class SharedAsyncClient:
+        creations = 0
+
+        def __init__(self, database):
+            type(self).creations += 1
+            self.database = database
+
+    class Repository:
+        def __init__(self, client):
+            self.client = client
+
+    module = SimpleNamespace(
+        SharedAsyncClient=SharedAsyncClient,
+        Repository=Repository,
+    )
+    monkeypatch.setattr(
+        factory_module.importlib,
+        "import_module",
+        Mock(return_value=module),
+    )
+    settings = Settings.model_construct(
+        routes={},
+        database_id="test-database",
+        instances={
+            "FirestoreAsyncClient": InstanceSettings(
+                module="test_services",
+                type="SharedAsyncClient",
+                dependencies={"database": "Settings.database_id"},
+            ),
+            "SavedScheduleRepository": InstanceSettings(
+                module="test_services",
+                type="Repository",
+                dependencies={"client": "FirestoreAsyncClient"},
+            ),
+            "AnotherRepository": InstanceSettings(
+                module="test_services",
+                type="Repository",
+                dependencies={"client": "FirestoreAsyncClient"},
+            ),
+        },
+    )
+    factory = Factory(settings=settings)
+
+    saved_schedule_repository = factory.create_instance("SavedScheduleRepository")
+    another_repository = factory.create_instance("AnotherRepository")
+
+    assert saved_schedule_repository.client is another_repository.client
+    assert saved_schedule_repository.client.database == "test-database"
+    assert SharedAsyncClient.creations == 1
 
 
 def test_create_instance_is_thread_safe(monkeypatch):

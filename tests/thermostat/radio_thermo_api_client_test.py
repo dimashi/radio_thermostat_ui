@@ -3,6 +3,7 @@ from unittest.mock import AsyncMock, patch
 import httpx
 import pytest
 
+from config.settings import Settings
 from thermostat.radio_thermo_api_client import RadioThermoApiClient
 from thermostat.radio_thermo_program_dto import RadioThermoProgramDto
 from thermostat.radio_thermo_state_dto import RadioThermoTimeInfoDto
@@ -43,7 +44,9 @@ from thermostat.radio_thermo_state_dto import RadioThermoTimeInfoDto
 async def test_other_api_methods_propagate_http_errors_mock(
     client_method, http_method, url_accessor, arguments, error_type
 ):
-    client = RadioThermoApiClient()
+    client = RadioThermoApiClient(
+        Settings.model_construct(thermostat_url="http://thermostat/")
+    )
     request = httpx.Request(http_method.upper(), url_accessor(client))
 
     if error_type == "http_status":

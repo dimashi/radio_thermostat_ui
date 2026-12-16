@@ -3,7 +3,7 @@ import logging
 
 import httpx
 
-from config.settings import settings
+from config.settings import Settings
 
 from .radio_thermo_program_dto import RadioThermoProgramDto
 from .radio_thermo_state_dto import RadioThermoStateDto, RadioThermoTimeInfoDto
@@ -17,7 +17,7 @@ logger = logging.getLogger(__name__)
 
 
 class RadioThermoApiClient:
-    def __init__(self):
+    def __init__(self, settings: Settings):
         self.tstat_url = settings.thermostat_url + "tstat"
         self.heating_program_url = self.tstat_url + "/program/heat"
         self.time_url = self.tstat_url + "/time"

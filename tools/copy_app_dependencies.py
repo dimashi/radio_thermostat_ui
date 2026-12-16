@@ -26,8 +26,10 @@ class DependencyAnalyzer:
         root_path: Path,
         python_analyzer: PythonDependencyAnalyzer | None = None,
         html_analyzer: HtmlDependencyAnalyzer | None = None,
+        config_file_name: str | Path = "config/config.toml",
     ):
         self.root_path = root_path.resolve()
+        self.config_file_name = config_file_name
         self.python_analyzer = (
             python_analyzer
             if python_analyzer is not None
@@ -50,6 +52,8 @@ class DependencyAnalyzer:
         artifacts = []
         for py_file in sorted(self.python_analyzer.python_files):
             artifacts.append(str(py_file.relative_to(self.root_path)))
+        for referenced_file in sorted(self.python_analyzer.referenced_files):
+            artifacts.append(str(referenced_file.relative_to(self.root_path)))
         for artifact in sorted(self.html_files):
             artifacts.append(str(artifact.relative_to(self.root_path)))
 
@@ -86,7 +90,7 @@ class DependencyAnalyzer:
     def run(self):
         """Execute the full analysis."""
         print("[*] Analyzing dependencies...")
-        self.python_analyzer.find_local_python_files()
+        self.python_analyzer.find_local_python_files(self.config_file_name)
         self.python_analyzer.analyze_python_imports()
         self.find_html_files()
 

@@ -1,3 +1,5 @@
+database_id = "(default)"
+
 [routes]
 "/api" = "apiRouter"
 "/" = "webRouter"
@@ -14,8 +16,21 @@ variable = "webRouter"
 [instances.ThermoServiceInterface]
 module = "server.caching_sequential_thermo_service"
 type = "CachingSequentialThermoService"
-dependencies = { service = "ThermoService" }
+dependencies = { service = "ThermoService", settings = "Settings" }
  
 [instances.ThermoService]
 module = "server.thermo_service"
 type = "ThermoService"
+dependencies = { settings = "Settings" }
+
+[instances.FirestoreAsyncClient]
+module = "google.cloud.firestore"
+type = "AsyncClient"
+dependencies = { database = "Settings.database_id" }
+
+[instances.SavedScheduleRepositoryInterface]
+module = "server.saved_schedule_db_repository"
+type = "SavedScheduleDbRepository"
+dependencies = { client = "FirestoreAsyncClient" }
+# module = "server.saved_schedule_file_repository"
+# type = "SavedScheduleFileRepository"

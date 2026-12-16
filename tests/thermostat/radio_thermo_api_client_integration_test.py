@@ -3,7 +3,7 @@ from urllib.parse import urlparse
 
 import pytest
 
-from config.settings import settings
+from config.settings import Settings
 from thermostat.radio_thermo_api_client import RadioThermoApiClient
 from thermostat.radio_thermo_program_dto import RadioThermoProgramDto
 from thermostat.radio_thermo_state_dto import (
@@ -14,6 +14,7 @@ from thermostat.radio_thermo_state_dto import (
 
 def is_thermostat_reachable() -> bool:
     """Helper to check if the physical thermostat IP is reachable on port 80."""
+    settings = Settings()
     parsed = urlparse(settings.thermostat_url)
     if parsed.hostname is None:
         return False
@@ -30,14 +31,16 @@ def is_thermostat_reachable() -> bool:
 # Skip all tests in this file if the physical hardware is offline
 pytestmark = pytest.mark.skipif(
     not is_thermostat_reachable(),
-    reason=f"Thermostat at {settings.thermostat_url} is unreachable on local network."
+    reason=(
+        f"Thermostat at {Settings().thermostat_url} is unreachable on local network."
+    )
 )
 
 
 @pytest.mark.asyncio
 async def test_get_heating_program():
     """Integration test against physical Radio Thermostat hardware."""
-    client = RadioThermoApiClient()
+    client = RadioThermoApiClient(Settings())
     
     # Execute actual HTTP request to device
     program = await client.get_heating_program()
@@ -57,7 +60,7 @@ async def test_get_heating_program():
 @pytest.mark.asyncio
 async def test_get_state():
     """Integration test for get_state against physical Radio Thermostat hardware."""
-    client = RadioThermoApiClient()
+    client = RadioThermoApiClient(Settings())
     
     # Execute actual HTTP request to device
     state = await client.get_state()
@@ -87,7 +90,7 @@ async def test_get_state():
 @pytest.mark.asyncio
 async def test_update_heating_program():
     """Integration test for update_heating_program against physical Radio Thermostat hardware."""
-    client = RadioThermoApiClient()
+    client = RadioThermoApiClient(Settings())
     
     # 1. Fetch original heating program to restore later
     original_program = await client.get_heating_program()
@@ -123,7 +126,7 @@ async def test_update_heating_program():
 @pytest.mark.asyncio
 async def test_set_time():
     """Integration test for set_time against physical Radio Thermostat hardware."""
-    client = RadioThermoApiClient()
+    client = RadioThermoApiClient(Settings())
     
     # 1. Fetch current state to get original time
     original_state = await client.get_state()

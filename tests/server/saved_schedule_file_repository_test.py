@@ -2,7 +2,7 @@ import json
 
 import pytest
 
-from server.saved_schedule_service import SavedScheduleService
+from server.saved_schedule_file_repository import SavedScheduleFileRepository
 from server.schedule_dto import ScheduleData, TimeSlot
 
 
@@ -12,11 +12,11 @@ async def test_get_saved_schedules_returns_empty_when_directory_is_missing(
     monkeypatch,
 ):
     monkeypatch.setattr(
-        "server.saved_schedule_service.SAVED_SCHEDULES_DIR",
+        "server.saved_schedule_file_repository.SAVED_SCHEDULES_DIR",
         tmp_path / "saved_schedules",
     )
 
-    assert await SavedScheduleService().get_saved_schedules() == {}
+    assert await SavedScheduleFileRepository().get_saved_schedules() == {}
 
 
 @pytest.mark.asyncio
@@ -30,11 +30,11 @@ async def test_get_saved_schedules_reads_json_files(tmp_path, monkeypatch):
     )
     (saved_schedules_dir / "notes.txt").write_text("ignored", encoding="utf-8")
     monkeypatch.setattr(
-        "server.saved_schedule_service.SAVED_SCHEDULES_DIR",
+        "server.saved_schedule_file_repository.SAVED_SCHEDULES_DIR",
         saved_schedules_dir,
     )
 
-    schedules = await SavedScheduleService().get_saved_schedules()
+    schedules = await SavedScheduleFileRepository().get_saved_schedules()
 
     assert schedules == {
         "weekday": ScheduleData(Mon=[TimeSlot(time="07:30", temp=72.0)])
@@ -45,12 +45,12 @@ async def test_get_saved_schedules_reads_json_files(tmp_path, monkeypatch):
 async def test_save_thermostat_schedule_writes_json_file(tmp_path, monkeypatch):
     saved_schedules_dir = tmp_path / "saved_schedules"
     monkeypatch.setattr(
-        "server.saved_schedule_service.SAVED_SCHEDULES_DIR",
+        "server.saved_schedule_file_repository.SAVED_SCHEDULES_DIR",
         saved_schedules_dir,
     )
     schedule = ScheduleData(Mon=[TimeSlot(time="07:30", temp=72.0)])
 
-    result = await SavedScheduleService().save_thermostat_schedule(
+    result = await SavedScheduleFileRepository().save_thermostat_schedule(
         schedule,
         "weekday",
     )
@@ -66,12 +66,12 @@ async def test_save_thermostat_schedule_writes_json_file(tmp_path, monkeypatch):
 async def test_save_thermostat_schedule_rejects_path_components(tmp_path, monkeypatch):
     saved_schedules_dir = tmp_path / "saved_schedules"
     monkeypatch.setattr(
-        "server.saved_schedule_service.SAVED_SCHEDULES_DIR",
+        "server.saved_schedule_file_repository.SAVED_SCHEDULES_DIR",
         saved_schedules_dir,
     )
 
     with pytest.raises(ValueError, match="schedule_name"):
-        await SavedScheduleService().save_thermostat_schedule(
+        await SavedScheduleFileRepository().save_thermostat_schedule(
             ScheduleData(),
             "../outside",
         )
