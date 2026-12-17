@@ -7,7 +7,7 @@ from config.settings import Settings
 from thermostat.radio_thermo_api_client import RadioThermoApiClient
 
 from .dto_converter import DtoConverter
-from .interfaces import ThermoServiceInterface
+from .interfaces import ThermoDataPublisherInterface, ThermoServiceInterface
 from .schedule_dto import ScheduleData
 from .state_dto import TimeInfo
 
@@ -22,17 +22,27 @@ SAVED_SCHEDULES_DIR = Path(__file__).resolve().parents[2] / "saved_schedules"
 
 
 class ThermoService(ThermoServiceInterface):
-    def __init__(self, settings: Settings):
+    def __init__(
+        self,
+        settings: Settings,
+        publisher: ThermoDataPublisherInterface | None = None,
+    ):
         self.thermostat = RadioThermoApiClient(settings)
+        self.publisher = publisher
 
 
     async def get_thermostat_schedule(self):
         program = await self.thermostat.get_heating_program()
-        return DtoConverter.thermostat_program_to_schedule(program)
+        dto = DtoConverter.thermostat_program_to_schedule(program)
+        if self.publisher:
+            await self.publisher.publish(dto)
+        return dto
 
 
     async def update_thermostat_schedule(self, schedule_data: ScheduleData):
         thermostat_data = DtoConverter.schedule_to_thermostat_program(schedule_data)
+        if self.publisher:
+            await self.publisher.publish(schedule_data)
         return await self.thermostat.update_heating_program(thermostat_data)
 
     
@@ -50,6 +60,8 @@ class ThermoService(ThermoServiceInterface):
     async def get_state(self):
         state = await self.thermostat.get_state()
         server_dto = DtoConverter.thermostat_state_to_server(state)
+        if self.publisher:
+            await self.publisher.publish(server_dto)
         
         # If time is out of sync, attempt to sync it in the background
         if server_dto.time_status != "in sync":

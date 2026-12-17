@@ -24,15 +24,10 @@ class CachingSequentialThermoService(ThermoServiceInterface):
     def __init__(
         self,
         service: ThermoServiceInterface,
-        settings: Settings,
-        refresh_interval: float = 60.0,
+        settings: Settings
     ):
-        if refresh_interval <= 0:
-            raise ValueError("refresh_interval must be greater than zero")
-
         self.service = service
         self.settings = settings
-        self._refresh_interval = refresh_interval
         self._lock = asyncio.Lock()
         self._cached_schedule: CacheItem | None = None
         self._cached_state: CacheItem | None = None
@@ -121,6 +116,7 @@ class CachingSequentialThermoService(ThermoServiceInterface):
                 self.sync_time_if_needed()
 
         return self._cached_state.data
+    
 
     def sync_time_if_needed(self) -> Any:
         if self._cached_state.data.time_status != "in sync":

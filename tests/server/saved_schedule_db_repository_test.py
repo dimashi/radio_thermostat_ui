@@ -14,7 +14,7 @@ def make_repository():
     client = Mock()
     collection = Mock()
     client.collection.return_value = collection
-    repository = SavedScheduleDbRepository(client=client)
+    repository = SavedScheduleDbRepository(firestore_client=client)
     return repository, client, collection
 
 

@@ -22,6 +22,11 @@ class ThermoServiceInterface(ABC):
     async def get_state(self) -> StateDTO: ...
     
 
+class ThermoDataPublisherInterface(ABC):
+    @abstractmethod
+    async def publish(self, thermo_data: StateDTO | ScheduleData | None) -> None: ...
+
+
 class SavedScheduleRepositoryInterface(ABC):
     @abstractmethod
     async def get_saved_schedules(self) -> dict[str, ScheduleData]: ...

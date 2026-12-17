@@ -12,6 +12,33 @@ from config.settings import InstanceSettings, Settings
 from server.factory import Factory
 
 
+@pytest.mark.asyncio
+async def test_all_configured_instances_can_be_created(monkeypatch):
+    class FakeAsyncClient:
+        def __init__(self, database):
+            self.database = database
+
+        def collection(self, _collection_name):
+            return Mock()
+
+    firestore_module = factory_module.importlib.import_module(
+        "google.cloud.firestore"
+    )
+    monkeypatch.setattr(firestore_module, "AsyncClient", FakeAsyncClient)
+    factory = Factory()
+
+    created_instances = {}
+    for type_name, definition in factory.settings.instances.items():
+        if definition.variable is None:
+            instance = factory.create_instance(type_name)
+        else:
+            instance = factory._create_router(type_name)
+        assert instance is not None
+        created_instances[type_name] = instance
+
+    assert set(created_instances) == set(factory.settings.instances)
+
+
 def make_settings(routes: dict[str, str]) -> Settings:
     type_names = set(routes.values())
     instances = {

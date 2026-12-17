@@ -15,9 +15,9 @@ COLLECTION_NAME = "thermo.saved_schedules"
 class SavedScheduleDbRepository(SavedScheduleRepositoryInterface):
     def __init__(
         self,
-        client: firestore.AsyncClient,
+        firestore_client: firestore.AsyncClient,
     ) -> None:
-        self._collection = client.collection(COLLECTION_NAME)
+        self._collection = firestore_client.collection(COLLECTION_NAME)
 
     async def get_saved_schedules(self) -> dict[str, ScheduleData]:
         schedules: dict[str, ScheduleData] = {}
