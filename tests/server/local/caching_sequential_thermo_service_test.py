@@ -5,8 +5,8 @@ from unittest.mock import AsyncMock
 import pytest
 
 from config.settings import Settings
-from server.caching_sequential_thermo_service import CachingSequentialThermoService
 from server.interfaces import ThermoServiceInterface
+from server.local.caching_sequential_thermo_service import CachingSequentialThermoService
 from server.schedule_dto import ScheduleData, TimeSlot
 from server.state_dto import StateDTO, TimeInfo
 
@@ -41,13 +41,16 @@ async def test_schedule_reads_are_cached():
         Mon=[TimeSlot(time="06:00", temp=68.0)]
     )
     caching_server = make_caching_service(server)
+    assert caching_server._refresh_task is None
 
     first_read = await caching_server.get_thermostat_schedule()
     second_read = await caching_server.get_thermostat_schedule()
 
+    assert caching_server._refresh_task is not None
     assert first_read == second_read
     assert second_read.Mon == [TimeSlot(time="06:00", temp=68.0)]
     server.get_thermostat_schedule.assert_awaited_once()
+    await caching_server.aclose()
 
 
 @pytest.mark.asyncio
@@ -66,6 +69,7 @@ async def test_successful_schedule_update_refreshes_cache():
     assert cached_schedule == updated_schedule
     server.update_thermostat_schedule.assert_awaited_once_with(updated_schedule)
     server.get_thermostat_schedule.assert_not_awaited()
+    await caching_server.aclose()
 
 
 @pytest.mark.asyncio
@@ -100,6 +104,7 @@ async def test_server_operations_are_serialized():
 
     assert max_active_calls == 1
     assert server.set_time.await_count == 2
+    await caching_server.aclose()
 
 
 @pytest.mark.asyncio
@@ -109,28 +114,42 @@ async def test_background_refresh_updates_schedule_and_state_cache():
         ScheduleData(Mon=[TimeSlot(time="06:00", temp=68.0)]),
         ScheduleData(Mon=[TimeSlot(time="07:00", temp=70.0)]),
     ]
-    server.get_thermostat_schedule.side_effect = schedules
+    schedule_refreshed = asyncio.Event()
+    schedule_calls = 0
+
+    async def return_schedule():
+        nonlocal schedule_calls
+        schedule_calls += 1
+        if schedule_calls == 2:
+            schedule_refreshed.set()
+        return schedules[min(schedule_calls - 1, 1)]
+
+    server.get_thermostat_schedule.side_effect = return_schedule
     states = [make_state(68.0), make_state(70.0)]
-    refresh_finished = asyncio.Event()
+    state_refreshed = asyncio.Event()
     state_calls = 0
 
     async def mark_second_refresh():
         nonlocal state_calls
         state_calls += 1
         if state_calls == 2:
-            refresh_finished.set()
+            state_refreshed.set()
         return states[min(state_calls - 1, 1)]
 
     server.get_state.side_effect = mark_second_refresh
     caching_server = make_caching_service(server, cache_ttl_seconds=0.01)
 
-    await caching_server.start_background_refresh()
+    await caching_server.get_state()
     try:
-        await asyncio.wait_for(refresh_finished.wait(), timeout=1.0)
+        await asyncio.wait_for(
+            asyncio.gather(schedule_refreshed.wait(), state_refreshed.wait()),
+            timeout=1.0,
+        )
+        await asyncio.sleep(0)
         schedule = await caching_server.get_thermostat_schedule()
         state = await caching_server.get_state()
     finally:
-        await caching_server.stop_background_refresh()
+        await caching_server.aclose()
 
     assert schedule.Mon == [TimeSlot(time="07:00", temp=70.0)]
     assert state.temp == 70.0
@@ -141,22 +160,26 @@ async def test_background_refresh_updates_schedule_and_state_cache():
 @pytest.mark.asyncio
 async def test_stopping_refresh_during_sleep_logs_cancellation(caplog):
     server = AsyncMock(spec=ThermoServiceInterface)
-    server.get_thermostat_schedule.return_value = ScheduleData()
     refresh_started = asyncio.Event()
 
-    async def get_state():
+    async def get_schedule():
         refresh_started.set()
+        return ScheduleData()
+
+    server.get_thermostat_schedule.side_effect = get_schedule
+
+    async def get_state():
         return make_state(68.0)
 
     server.get_state.side_effect = get_state
     caching_server = make_caching_service(server)
     caplog.set_level(
         logging.INFO,
-        logger="server.caching_sequential_thermo_service",
+        logger="server.local.caching_sequential_thermo_service",
     )
 
-    await caching_server.start_background_refresh()
+    await caching_server.get_state()
     await refresh_started.wait()
-    await caching_server.stop_background_refresh()
+    await caching_server.aclose()
 
     assert "Background refresh task cancelled" in caplog.text

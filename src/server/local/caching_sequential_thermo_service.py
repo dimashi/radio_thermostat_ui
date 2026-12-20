@@ -5,9 +5,9 @@ from typing import Any
 
 from config.settings import Settings
 
-from .interfaces import ThermoServiceInterface
-from .schedule_dto import ScheduleData
-from .state_dto import StateDTO, TimeInfo
+from ..interfaces import ThermoServiceInterface
+from ..schedule_dto import ScheduleData
+from ..state_dto import StateDTO, TimeInfo
 
 logger = logging.getLogger(__name__)
 
@@ -33,10 +33,12 @@ class CachingSequentialThermoService(ThermoServiceInterface):
         self._cached_state: CacheItem | None = None
         self._refresh_task: asyncio.Task[None] | None = None
 
-    async def start_background_refresh(self) -> None:
+    def _ensure_background_refresh(self) -> None:
         if self._refresh_task is None or self._refresh_task.done():
             logger.info("Starting background refresh task")
-            self._refresh_task = asyncio.create_task(self._refresh_cache_loop())
+            self._refresh_task = asyncio.get_running_loop().create_task(
+                self._refresh_cache_loop()
+            )
 
     async def stop_background_refresh(self) -> None:
         task = self._refresh_task
@@ -74,11 +76,12 @@ class CachingSequentialThermoService(ThermoServiceInterface):
             return self._cached_schedule.data
         
         async with self._lock:
-            if self._cached_schedule is None or self._cached_schedule.is_expired():
+            if self._cached_schedule is None or self._cached_schedule.is_expired() or checkExpired:
                 self._cached_schedule = CacheItem(
                     await self.service.get_thermostat_schedule(),
                     self.settings.cache_ttl_seconds,
                 )
+            self._ensure_background_refresh()
 
         return self._cached_schedule.data
     
@@ -108,12 +111,14 @@ class CachingSequentialThermoService(ThermoServiceInterface):
             return self._cached_state.data
         
         async with self._lock:
-            if self._cached_state is None or self._cached_state.is_expired():
+            if self._cached_state is None or self._cached_state.is_expired() or checkExpired:
                 self._cached_state = CacheItem(
                     await self.service.get_state(),
                     self.settings.cache_ttl_seconds,
                 )
                 self.sync_time_if_needed()
+
+            self._ensure_background_refresh()
 
         return self._cached_state.data
     

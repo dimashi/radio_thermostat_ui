@@ -6,6 +6,7 @@ Docker packaging script that:
 4. Copies the needed files into build/.dist for Docker
 """
 
+import os
 import shutil
 import sys
 from pathlib import Path
@@ -26,9 +27,11 @@ class DependencyAnalyzer:
         root_path: Path,
         python_analyzer: PythonDependencyAnalyzer | None = None,
         html_analyzer: HtmlDependencyAnalyzer | None = None,
-        config_file_name: str | Path = "config/config.toml",
+        config_file_name: str | Path | None = None,
     ):
         self.root_path = root_path.resolve()
+        if config_file_name is None:
+            config_file_name = "config/" + os.getenv("THERMO_UI_APP_CONFIG_NAME", "local.toml")
         self.config_file_name = config_file_name
         self.python_analyzer = (
             python_analyzer

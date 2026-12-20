@@ -4,29 +4,18 @@ import pytest
 
 from server.schedule_dto import ScheduleData, TimeSlot
 from server.state_dto import StateDTO, TimeInfo
-from server.thermo_data_publisher import ThermoDataPublisher
+from server.local.thermo_data_publisher import ThermoDataPublisher
 
 
 def make_publisher():
-    firestore_client = Mock()
-    state_collection = Mock()
-    state_document = Mock()
-    state_document.set = AsyncMock()
-    state_collection.document.return_value = state_document
-    schedule_collection = Mock()
-    schedule_document = Mock()
-    schedule_document.set = AsyncMock()
-    schedule_collection.document.return_value = schedule_document
-    firestore_client.collection.side_effect = [
-        state_collection,
-        schedule_collection,
-    ]
+    state_repo = Mock()
+    state_repo.set_current_state = AsyncMock()
+    schedule_repo = Mock()
+    schedule_repo.set_current_schedule = AsyncMock()
     return (
-        ThermoDataPublisher(firestore_client),
-        state_collection,
-        state_document,
-        schedule_collection,
-        schedule_document,
+        ThermoDataPublisher(state_repo, schedule_repo),
+        state_repo,
+        schedule_repo,
     )
 
 
@@ -52,10 +41,8 @@ def make_state() -> StateDTO:
 async def test_publish_writes_state_and_schedule_to_their_documents():
     (
         publisher,
-        state_collection,
-        state_document,
-        schedule_collection,
-        schedule_document,
+        state_repo,
+        schedule_repo,
     ) = make_publisher()
     state = make_state()
     schedule = ScheduleData(Mon=[TimeSlot(time="06:00", temp=68.0)])
@@ -63,20 +50,23 @@ async def test_publish_writes_state_and_schedule_to_their_documents():
     await publisher.publish(state)
     await publisher.publish(schedule)
 
-    state_collection.document.assert_called_once_with("current_state")
-    expected_state = state.model_dump(mode="json")
-    expected_state.update(time=None, server_time=None, time_status=None)
-    state_document.set.assert_awaited_once_with(expected_state)
+    state_repo.set_current_state.assert_awaited_once()
+    published_state = state_repo.set_current_state.await_args.args[0]
+    assert published_state.model_dump(mode="json") == {
+        **state.model_dump(mode="json"),
+        "time": None,
+        "server_time": None,
+        "time_status": None,
+    }
     assert state.time is not None
     assert state.server_time is not None
     assert state.time_status == "in sync"
-    schedule_collection.document.assert_called_once_with("current_schedule")
-    schedule_document.set.assert_awaited_once_with(schedule.model_dump(mode="json"))
+    schedule_repo.set_current_schedule.assert_awaited_once_with(schedule)
 
 
 @pytest.mark.asyncio
 async def test_publish_skips_unchanged_data():
-    publisher, _, state_document, _, schedule_document = make_publisher()
+    publisher, state_repo, schedule_repo = make_publisher()
     state = make_state()
     schedule = ScheduleData(Mon=[TimeSlot(time="06:00", temp=68.0)])
 
@@ -85,13 +75,13 @@ async def test_publish_skips_unchanged_data():
     await publisher.publish(state.model_copy(deep=True))
     await publisher.publish(schedule.model_copy(deep=True))
 
-    state_document.set.assert_awaited_once()
-    schedule_document.set.assert_awaited_once()
+    state_repo.set_current_state.assert_awaited_once()
+    schedule_repo.set_current_schedule.assert_awaited_once()
 
 
 @pytest.mark.asyncio
 async def test_publish_ignores_state_time_fields_when_checking_for_changes():
-    publisher, _, state_document, _, _ = make_publisher()
+    publisher, state_repo, _ = make_publisher()
     initial_state = make_state()
     changed_time_state = initial_state.model_copy(
         update={
@@ -104,14 +94,14 @@ async def test_publish_ignores_state_time_fields_when_checking_for_changes():
     await publisher.publish(initial_state)
     await publisher.publish(changed_time_state)
 
-    state_document.set.assert_awaited_once()
+    state_repo.set_current_state.assert_awaited_once()
 
 
 @pytest.mark.asyncio
 async def test_publish_none_does_not_write():
-    publisher, state_collection, _, schedule_collection, _ = make_publisher()
+    publisher, state_repo, schedule_repo = make_publisher()
 
     await publisher.publish(None)
 
-    state_collection.document.assert_not_called()
-    schedule_collection.document.assert_not_called()
+    state_repo.set_current_state.assert_not_awaited()
+    schedule_repo.set_current_schedule.assert_not_awaited()

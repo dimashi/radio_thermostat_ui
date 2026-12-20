@@ -1,3 +1,4 @@
+import logging
 import os
 from pathlib import Path
 
@@ -8,6 +9,8 @@ from pydantic_settings import (
     SettingsConfigDict,
     TomlConfigSettingsSource,
 )
+
+logger = logging.getLogger(__name__)
 
 
 class InstanceSettings(BaseModel):
@@ -34,9 +37,9 @@ class Settings(BaseSettings):
     )
 
     model_config = SettingsConfigDict(
-        toml_file=str(Path(__file__).with_name("config.toml")),
-        env_prefix="APP_",
-        extra="ignore"
+        toml_file = str(Path(__file__).with_name(os.getenv("THERMO_UI_APP_CONFIG_NAME", "local.toml"))),
+        env_prefix = "APP_",
+        extra = "ignore"
     )
 
     @classmethod
@@ -63,6 +66,8 @@ class Settings(BaseSettings):
                 ),
                 init_settings,                          # 4. In-code Python defaults
             )
+
+        logger.info("Using TOML config file: %s", Settings.model_config["toml_file"])
 
         return (
             env_settings,

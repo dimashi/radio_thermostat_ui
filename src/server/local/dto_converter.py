@@ -6,8 +6,8 @@ from thermostat.radio_thermo_state_dto import (
     RadioThermoTimeInfoDto,
 )
 
-from .schedule_dto import ScheduleData, TimeSlot
-from .state_dto import StateDTO, TimeInfo
+from ..schedule_dto import ScheduleData, TimeSlot
+from ..state_dto import StateDTO, TimeInfo
 
 DAY_MAP = {
     "0": "Mon",

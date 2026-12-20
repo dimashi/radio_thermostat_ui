@@ -19,6 +19,6 @@ class StateDTO(BaseModel):
     tstate: int
     fstate: int
     t_type_post: int
-    time: TimeInfo
-    server_time: TimeInfo
-    time_status: str
+    time: TimeInfo | None
+    server_time: TimeInfo | None
+    time_status: str | None

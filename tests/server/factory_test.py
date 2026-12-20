@@ -1,4 +1,5 @@
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 from threading import Barrier, Lock
 from time import sleep
 from types import SimpleNamespace
@@ -13,7 +14,8 @@ from server.factory import Factory
 
 
 @pytest.mark.asyncio
-async def test_all_configured_instances_can_be_created(monkeypatch):
+@pytest.mark.parametrize("config_name", ["local.toml", "cloud.toml"])
+async def test_all_configured_instances_can_be_created(monkeypatch, config_name):
     class FakeAsyncClient:
         def __init__(self, database):
             self.database = database
@@ -25,6 +27,8 @@ async def test_all_configured_instances_can_be_created(monkeypatch):
         "google.cloud.firestore"
     )
     monkeypatch.setattr(firestore_module, "AsyncClient", FakeAsyncClient)
+    config_path = Path(__file__).resolve().parents[2] / "src" / "config" / config_name
+    monkeypatch.setitem(Settings.model_config, "toml_file", str(config_path))
     factory = Factory()
 
     created_instances = {}

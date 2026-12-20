@@ -3,7 +3,7 @@ from unittest.mock import AsyncMock, Mock
 
 import pytest
 
-from server.saved_schedule_db_repository import (
+from server.db.saved_schedule_repository import (
     COLLECTION_NAME,
     SavedScheduleDbRepository,
 )

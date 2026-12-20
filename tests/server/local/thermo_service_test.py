@@ -7,7 +7,7 @@ import pytest
 from config.settings import Settings
 from server.schedule_dto import ScheduleData, TimeSlot
 from server.state_dto import StateDTO, TimeInfo
-from server.thermo_service import ThermoService
+from server.local.thermo_service import ThermoService
 from thermostat.radio_thermo_program_dto import RadioThermoProgramDto
 from thermostat.radio_thermo_state_dto import (
     RadioThermoStateDto,
@@ -101,7 +101,7 @@ async def test_set_current_time():
     local_now = fixed_now.astimezone()
     server.thermostat.set_time = AsyncMock(return_value={"success": True})
 
-    with patch("server.thermo_service.datetime") as mock_datetime:
+    with patch("server.local.thermo_service.datetime") as mock_datetime:
         mock_datetime.now.return_value = fixed_now
         result = await server.set_current_time()
 
@@ -137,8 +137,8 @@ async def test_get_state_in_sync():
     server.thermostat.get_state = AsyncMock(return_value=thermostat_state)
     server.set_time = AsyncMock()
     
-    # Patch datetime.now in server.dto_converter
-    with patch("server.dto_converter.datetime") as mock_datetime:
+    # Patch datetime.now in the local DTO converter
+    with patch("server.local.dto_converter.datetime") as mock_datetime:
         mock_datetime.now.return_value = mock_now
         
         # Act
@@ -192,8 +192,8 @@ async def test_get_state_out_of_sync():
             
     server.set_time = mock_set_time
     
-    # Patch datetime.now in server.dto_converter
-    with patch("server.dto_converter.datetime") as mock_datetime:
+    # Patch datetime.now in the local DTO converter
+    with patch("server.local.dto_converter.datetime") as mock_datetime:
         mock_datetime.now.return_value = mock_now
         
         # Act

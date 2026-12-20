@@ -6,10 +6,10 @@ from pathlib import Path
 from config.settings import Settings
 from thermostat.radio_thermo_api_client import RadioThermoApiClient
 
+from ..interfaces import ThermoDataPublisherInterface, ThermoServiceInterface
+from ..schedule_dto import ScheduleData
+from ..state_dto import TimeInfo
 from .dto_converter import DtoConverter
-from .interfaces import ThermoDataPublisherInterface, ThermoServiceInterface
-from .schedule_dto import ScheduleData
-from .state_dto import TimeInfo
 
 logging.basicConfig(
     level=logging.DEBUG,
@@ -18,7 +18,7 @@ logging.basicConfig(
 
 logger = logging.getLogger(__name__)
 
-SAVED_SCHEDULES_DIR = Path(__file__).resolve().parents[2] / "saved_schedules"
+SAVED_SCHEDULES_DIR = Path(__file__).resolve().parents[3] / "saved_schedules"
 
 
 class ThermoService(ThermoServiceInterface):
@@ -64,7 +64,10 @@ class ThermoService(ThermoServiceInterface):
             await self.publisher.publish(server_dto)
         
         # If time is out of sync, attempt to sync it in the background
-        if server_dto.time_status != "in sync":
+        if (
+            server_dto.time_status != "in sync"
+            and server_dto.server_time is not None
+        ):
             task = asyncio.create_task(self.set_time(server_dto.server_time))
             # Add error callback to log failures
             task.add_done_callback(

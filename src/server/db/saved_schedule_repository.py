@@ -5,7 +5,7 @@ from pydantic import ValidationError
 
 from server.interfaces import SavedScheduleRepositoryInterface
 
-from .schedule_dto import ScheduleData
+from ..schedule_dto import ScheduleData
 
 logger = logging.getLogger(__name__)
 

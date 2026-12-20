@@ -32,7 +32,15 @@ chmod +x build.sh
 
 # Or specify custom image name and tag
 ./build.sh my-image v1.0
+
+# Select the cloud configuration (the config name is added to the image name)
+THERMO_UI_APP_CONFIG_NAME=cloud.toml ./build.sh
 ```
+
+`THERMO_UI_APP_CONFIG_NAME` selects a TOML file under `src/config` and is
+embedded in the image so the application loads the same configuration at
+runtime. The default is `local.toml`; image names receive the config filename
+without `.toml` as a suffix (for example, `radio-thermostat-ui-local:latest`).
 
 ### Option 2: Manual process
 

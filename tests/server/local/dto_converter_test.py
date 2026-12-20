@@ -2,7 +2,7 @@ from datetime import datetime
 
 import pytest
 
-from server.dto_converter import DtoConverter
+from server.local.dto_converter import DtoConverter
 from server.schedule_dto import ScheduleData, TimeSlot
 from server.state_dto import TimeInfo
 from thermostat.radio_thermo_program_dto import RadioThermoProgramDto

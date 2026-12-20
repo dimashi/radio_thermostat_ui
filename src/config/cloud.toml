@@ -14,18 +14,18 @@ module = "server.web_routes"
 variable = "webRouter"
 
 [instances.ThermoServiceInterface]
-module = "server.caching_sequential_thermo_service"
-type = "CachingSequentialThermoService"
-dependencies = { service = "ThermoService", settings = "Settings" }
- 
-[instances.ThermoService]
-module = "server.thermo_service"
-type = "ThermoService"
-dependencies = { settings = "Settings", publisher = "ThermoDataPublisherInterface" }
+module = "server.cloud.cloud_thermo_service"
+type = "CloudThermoService"
+dependencies = { state_repo = "ThermoStateRepository", schedule_repo = "CurrentScheduleRepository" }
 
-[instances.ThermoDataPublisherInterface]
-module = "server.thermo_data_publisher"
-type = "ThermoDataPublisher"
+[instances.ThermoStateRepository]
+module = "server.db.thermo_state_repository"
+type = "ThermoStateRepository"
+dependencies = { firestore_client = "FirestoreAsyncClient" }
+
+[instances.CurrentScheduleRepository]
+module = "server.db.current_schedule_repository"
+type = "CurrentScheduleRepository"
 dependencies = { firestore_client = "FirestoreAsyncClient" }
 
 [instances.FirestoreAsyncClient]
@@ -34,9 +34,6 @@ type = "AsyncClient"
 dependencies = { database = "Settings.database_id" }
 
 [instances.SavedScheduleRepositoryInterface]
-module = "server.saved_schedule_db_repository"
+module = "server.db.saved_schedule_repository"
 type = "SavedScheduleDbRepository"
 dependencies = { firestore_client = "FirestoreAsyncClient" }
-
-# module = "server.saved_schedule_file_repository"
-# type = "SavedScheduleFileRepository"
