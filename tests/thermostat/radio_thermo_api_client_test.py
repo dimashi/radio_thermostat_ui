@@ -1,6 +1,6 @@
 from unittest.mock import AsyncMock, patch
 
-import httpx
+import httpx2
 import pytest
 
 from config.settings import Settings
@@ -47,26 +47,26 @@ async def test_other_api_methods_propagate_http_errors_mock(
     client = RadioThermoApiClient(
         Settings.model_construct(thermostat_url="http://thermostat/")
     )
-    request = httpx.Request(http_method.upper(), url_accessor(client))
+    request = httpx2.Request(http_method.upper(), url_accessor(client))
 
     if error_type == "http_status":
-        response = httpx.Response(
+        response = httpx2.Response(
             status_code=500, request=request, text="Internal Server Error"
         )
-        exc = httpx.HTTPStatusError("Error", request=request, response=response)
-        expected_exception = httpx.HTTPStatusError
+        exc = httpx2.HTTPStatusError("Error", request=request, response=response)
+        expected_exception = httpx2.HTTPStatusError
     elif error_type == "timeout":
-        exc = httpx.ConnectTimeout("Connection timed out", request=request)
-        expected_exception = httpx.TimeoutException
+        exc = httpx2.ConnectTimeout("Connection timed out", request=request)
+        expected_exception = httpx2.TimeoutException
     else:
-        exc = httpx.RequestError("Network error", request=request)
-        expected_exception = httpx.RequestError
+        exc = httpx2.RequestError("Network error", request=request)
+        expected_exception = httpx2.RequestError
 
     mock_client = AsyncMock()
     mock_client.__aenter__.return_value = mock_client
     getattr(mock_client, http_method).side_effect = exc
 
-    with patch("httpx.AsyncClient", return_value=mock_client), pytest.raises(
+    with patch("httpx2.AsyncClient", return_value=mock_client), pytest.raises(
         expected_exception
     ) as exc_info:
         await client_method(client, *arguments)

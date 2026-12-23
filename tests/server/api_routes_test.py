@@ -2,11 +2,29 @@ from unittest.mock import AsyncMock, Mock
 
 import pytest
 from fastapi import FastAPI, Request
+from fastapi.testclient import TestClient
 
+from config.settings import Settings
 from server import api_routes
 from server.interfaces import SavedScheduleRepositoryInterface, ThermoServiceInterface
 from server.schedule_dto import ScheduleData, TimeSlot
 from server.state_dto import StateDTO, TimeInfo
+
+
+def test_get_config_name_returns_config_filename(monkeypatch):
+    monkeypatch.setitem(
+        Settings.model_config,
+        "toml_file",
+        "/app/config/custom.toml",
+    )
+    app = FastAPI()
+    app.include_router(api_routes.apiRouter)
+
+    with TestClient(app) as client:
+        response = client.get("/api/config_name")
+
+    assert response.status_code == 200
+    assert response.json() == "custom.toml"
 
 
 @pytest.mark.asyncio

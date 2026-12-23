@@ -1,15 +1,15 @@
-fastapi==0.104.1
-uvicorn[standard]==0.24.0
-pydantic==2.7.0
-pydantic-settings==2.14.2
-httpx==0.25.1
-cashews>=7.4.4
-google-cloud-firestore>=2.16.0
+fastapi==0.168.4
+uvicorn[standard]==0.58.0
+pydantic-settings==2.16.4
+httpx2==2.18.1
+google-cloud-firestore==2.34.3
 
 # build support:
-ruff>=0.16
+ruff
+pip-audit
+pipdeptree
 
 # tests
-pytest>=9.1.1
-pytest-asyncio>=1.4.0
-pytest-cov>=7.0.0
+pytest
+pytest-asyncio
+pytest-cov

@@ -1,7 +1,7 @@
 import json
 import logging
 
-import httpx
+import httpx2
 
 from config.settings import Settings
 
@@ -45,7 +45,7 @@ class RadioThermoApiClient:
             
             
     async def _get(self, url: str):
-        async with httpx.AsyncClient(timeout=10.0) as client:
+        async with httpx2.AsyncClient(timeout=10.0) as client:
             response = await client.get(url)
             response.raise_for_status()
             raw_data = response.json()
@@ -54,7 +54,7 @@ class RadioThermoApiClient:
         
             
     async def _post(self, url: str, data):
-        async with httpx.AsyncClient(timeout=10.0) as client:
+        async with httpx2.AsyncClient(timeout=10.0) as client:
             response = await client.post(url, json=data)
             response.raise_for_status()
             raw_data = response.json()

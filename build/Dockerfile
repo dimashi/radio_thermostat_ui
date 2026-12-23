@@ -1,8 +1,5 @@
 FROM python:3.12-slim
 
-ARG THERMO_UI_APP_CONFIG_NAME=local.toml
-ENV THERMO_UI_APP_CONFIG_NAME=${THERMO_UI_APP_CONFIG_NAME}
-
 WORKDIR /app
 
 # Copy requirements from build/.dist folder
@@ -10,6 +7,11 @@ COPY build/.dist/requirements-minimal.txt .
 
 # Install dependencies
 RUN pip install --no-cache-dir -r requirements-minimal.txt
+
+# Set the application config after dependency installation so config-specific
+# builds can reuse the requirements layer.
+ARG THERMO_UI_APP_CONFIG_NAME=local.toml
+ENV THERMO_UI_APP_CONFIG_NAME=${THERMO_UI_APP_CONFIG_NAME}
 
 # Copy all artifacts
 COPY build/.dist/src .

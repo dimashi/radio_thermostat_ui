@@ -116,6 +116,11 @@
             <input type="text" class="saved-schedule-select" x-model="saveAsScheduleName" placeholder="Enter schedule name" aria-label="Schedule name to save as">
         </div>
     </section>
+
+    <section class="panel" x-show="configNameLoaded">
+        <p>Configuration: <strong x-text="configName"></strong></p>
+    </section>
+
 </main>
 </body>
 </html>

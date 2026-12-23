@@ -7,6 +7,7 @@ from unittest.mock import AsyncMock, Mock, call
 
 import pytest
 from fastapi import APIRouter, FastAPI, Request
+from fastapi.testclient import TestClient
 
 import server.factory as factory_module
 from config.settings import InstanceSettings, Settings
@@ -114,10 +115,11 @@ async def test_matching_router_variable_is_cached_within_factory(monkeypatch):
         factory = Factory(settings=make_settings({"/api": "apiRouter"}))
         await factory.ensure_router_added(app, make_request("/api/schedule"))
         await factory.ensure_router_added(app, make_request("/api/state"))
-        assert any(
-            getattr(route, "path", None) == "/api/schedule"
-            for route in app.routes
-        )
+        with TestClient(app) as client:
+            response = client.get("/api/schedule")
+
+        assert response.status_code == 200
+        assert response.json() == {}
 
     assert importer.call_count == 2
 
@@ -131,8 +133,12 @@ async def test_toml_config_loads_module_router_variables_and_reuses_type():
     await factory.ensure_router_added(app, make_request("/api/schedule"))
     await factory.ensure_router_added(app, make_request("/"))
 
-    assert any(getattr(route, "path", None) == "/api/schedule" for route in app.routes)
-    assert any(getattr(route, "path", None) == "/" for route in app.routes)
+    with TestClient(app) as client:
+        api_response = client.get("/api/config_name")
+        root_response = client.get("/", follow_redirects=False)
+
+    assert api_response.status_code == 200
+    assert root_response.status_code == 307
 
     route_count = len(app.routes)
     await factory.ensure_router_added(app, make_request("/version/123"))

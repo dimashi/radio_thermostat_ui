@@ -1,7 +1,9 @@
+from pathlib import Path
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request
 
+from config.settings import Settings
 from server.interfaces import SavedScheduleRepositoryInterface, ThermoServiceInterface
 from server.schedule_dto import ScheduleData
 
@@ -16,6 +18,11 @@ def get_thermo_service(request: Request) -> ThermoServiceInterface:
 
 def get_saved_schedule_repo(request: Request) -> SavedScheduleRepositoryInterface:
     return request.app.state.factory.create_instance(SavedScheduleRepositoryInterface)
+
+
+@apiRouter.get("/config_name")
+async def get_config_name() -> str:
+    return Path(Settings.model_config["toml_file"]).name
 
 
 @apiRouter.get("/schedule")

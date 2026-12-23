@@ -5,8 +5,9 @@ set -e
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(dirname "$SCRIPT_DIR")"
-IMAGE_NAME="${1:-radio-thermostat-ui}"
-IMAGE_TAG="${2:-latest}"
+source "$SCRIPT_DIR/image_defaults.sh"
+IMAGE_NAME="${1:-$DEFAULT_IMAGE_NAME}"
+IMAGE_TAG="${2:-$DEFAULT_IMAGE_TAG}"
 THERMO_UI_APP_CONFIG_NAME="${THERMO_UI_APP_CONFIG_NAME:-local.toml}"
 CONFIG_SUFFIX="${THERMO_UI_APP_CONFIG_NAME%.toml}"
 DIST_CONFIG_PATH="$ROOT_DIR/build/.dist/src/config/$THERMO_UI_APP_CONFIG_NAME"

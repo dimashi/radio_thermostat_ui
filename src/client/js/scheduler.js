@@ -4,6 +4,7 @@ function scheduler() {
         scheduleLoaded: true,
         stateLoaded: true,
         savedSchedulesLoaded: true,
+        configNameLoaded: true,
 
         // Loaded data:
         days: {},
@@ -21,46 +22,59 @@ function scheduler() {
         scheduleSaveMessage: '',
         savingScheduleAsMessage: '',
         loadingProgressDelayMs: 1000,
+        configName: '',
 
         async init() {
             const schedulePromise = this.loadSchedule();
             const savedSchedulesPromise = this.loadSavedSchedules();
+            const configNamePromise = this.loadConfigName();
             await this.loadState();
             await savedSchedulesPromise;
+            await configNamePromise;
             await schedulePromise;
         },
 
-        async loadSchedule() {
+        async getJson(url, loadingFlag, errorMessage) {
             const loadingTimer = setTimeout(() => {
-                this.scheduleLoaded = false;
+                this[loadingFlag] = false;
             }, this.loadingProgressDelayMs);
             try {
-                const response = await fetch('/api/schedule');
-                if (response.ok) {
-                    this.days = await response.json();
-                    this.originalDays = JSON.parse(JSON.stringify(this.days));
-                } else { this.days = {}; }
-            } catch (error) { console.error('Error loading schedule:', error); this.days = {}; }
-            finally {
+                const response = await fetch(url);
+                if (!response.ok) {
+                    return { ok: false };
+                } else {
+                    return { ok: true, data: await response.json() };
+                }
+            } catch (error) {
+                console.error(errorMessage, error);
+                return { ok: false };
+            } finally {
                 clearTimeout(loadingTimer);
-                this.scheduleLoaded = true;
+                this[loadingFlag] = true;
+            }
+        },
+
+        async loadSchedule() {
+            const result = await this.getJson(
+                '/api/schedule',
+                'scheduleLoaded',
+                'Error loading schedule:'
+            );
+            if (result.ok) {
+                this.days = result.data;
+                this.originalDays = JSON.parse(JSON.stringify(this.days));
+            } else {
+                this.days = {};
             }
         },
 
         async loadSavedSchedules() {
-            const loadingTimer = setTimeout(() => {
-                this.savedSchedulesLoaded = false;
-            }, this.loadingProgressDelayMs);
-            try {
-                const response = await fetch('/api/saved_schedules');
-                if (response.ok) {
-                    this.savedSchedules = await response.json();
-                } else { this.savedSchedules = {}; }
-            } catch (error) { console.error('Error loading saved schedules:', error); this.savedSchedules = {}; }
-            finally {
-                clearTimeout(loadingTimer);
-                this.savedSchedulesLoaded = true;
-            }
+            const result = await this.getJson(
+                '/api/saved_schedules',
+                'savedSchedulesLoaded',
+                'Error loading saved schedules:'
+            );
+            this.savedSchedules = result.ok ? result.data : {};
         },
 
         async loadSavedSchedule(name) {
@@ -68,6 +82,15 @@ function scheduler() {
             if (scheduleData) {
                 this.days = JSON.parse(JSON.stringify(scheduleData));
             }
+        },
+
+        async loadConfigName() {
+            const result = await this.getJson(
+                '/api/config_name',
+                'configNameLoaded',
+                'Error loading config name:'
+            );
+            this.configName = result.ok ? result.data : '';
         },
 
         getSavedScheduleName() {
@@ -84,18 +107,12 @@ function scheduler() {
         },
 
         async loadState() {
-            const loadingTimer = setTimeout(() => {
-                this.stateLoaded = false;
-            }, this.loadingProgressDelayMs);
-            try {
-                const response = await fetch('/api/state');
-                if (response.ok) { this.state = await response.json(); } 
-                else { this.state = null; }
-            } catch (error) { console.error('Error loading state:', error); this.state = null; }
-            finally {
-                clearTimeout(loadingTimer);
-                this.stateLoaded = true;
-            }
+            const result = await this.getJson(
+                '/api/state',
+                'stateLoaded',
+                'Error loading state:'
+            );
+            this.state = result.ok ? result.data : null;
         },
 
         getOriginalValue(day, index, field) {
