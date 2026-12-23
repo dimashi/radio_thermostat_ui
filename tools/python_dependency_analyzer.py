@@ -7,10 +7,9 @@ import importlib.util
 import logging
 import re
 import sys
+import tomllib
 from modulefinder import ModuleFinder
 from pathlib import Path
-
-import tomllib
 
 if __package__:
     from .base_dependency_analyzer import BaseDependencyAnalyzer
