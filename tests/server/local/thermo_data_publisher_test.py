@@ -2,9 +2,9 @@ from unittest.mock import AsyncMock, Mock
 
 import pytest
 
+from server.local.thermo_data_publisher import ThermoDataPublisher
 from server.schedule_dto import ScheduleData, TimeSlot
 from server.state_dto import StateDTO, TimeInfo
-from server.local.thermo_data_publisher import ThermoDataPublisher
 
 
 def make_publisher():

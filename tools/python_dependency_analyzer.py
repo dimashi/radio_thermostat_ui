@@ -35,7 +35,7 @@ class _DiagnosticModuleFinder(ModuleFinder):
 
 
 class PythonDependencyAnalyzer(BaseDependencyAnalyzer):
-    def __init__(self, root_path: Path, asset_extensions: map = None):
+    def __init__(self, root_path: Path, asset_extensions: map | None = None):
         super().__init__(root_path)
         if asset_extensions is None:
             self.asset_extensions = {".html": "client/"}

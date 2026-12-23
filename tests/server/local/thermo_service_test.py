@@ -1,18 +1,20 @@
 import asyncio
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from unittest.mock import AsyncMock, patch
 
 import pytest
 
 from config.settings import Settings
+from server.local.thermo_service import ThermoService
 from server.schedule_dto import ScheduleData, TimeSlot
 from server.state_dto import StateDTO, TimeInfo
-from server.local.thermo_service import ThermoService
 from thermostat.radio_thermo_program_dto import RadioThermoProgramDto
 from thermostat.radio_thermo_state_dto import (
     RadioThermoStateDto,
     RadioThermoTimeInfoDto,
 )
+
+local_tz = None # datetime.now().astimezone().tzinfo
 
 
 def make_thermo_service():
@@ -97,7 +99,7 @@ async def test_set_time():
 @pytest.mark.asyncio
 async def test_set_current_time():
     server = make_thermo_service()
-    fixed_now = datetime(2026, 9, 21, 14, 30, tzinfo=timezone.utc)
+    fixed_now = datetime(2026, 9, 21, 14, 30, tzinfo=UTC)
     local_now = fixed_now.astimezone()
     server.thermostat.set_time = AsyncMock(return_value={"success": True})
 
@@ -119,7 +121,7 @@ async def test_get_state_in_sync():
     server = make_thermo_service()
     
     # Monday at 14:30
-    mock_now = datetime(2026, 9, 21, 14, 30)  # September 21, 2026 is a Monday (weekday=0)
+    mock_now = datetime(2026, 9, 21, 14, 30, tzinfo = local_tz)
     
     thermostat_state = RadioThermoStateDto(
         temp=72.5,
@@ -163,7 +165,7 @@ async def test_get_state_out_of_sync():
     server = make_thermo_service()
     
     # Monday at 14:30
-    mock_now = datetime(2026, 9, 21, 14, 30)  # September 21, 2026 is a Monday
+    mock_now = datetime(2026, 9, 21, 14, 30, tzinfo = local_tz)  # September 21, 2026 is a Monday
     
     # Thermostat time is different (Monday 14:00) -> Out of sync!
     thermostat_state = RadioThermoStateDto(
@@ -206,5 +208,5 @@ async def test_get_state_out_of_sync():
     # Since background task is run asynchronously, wait for event or a short period
     try:
         await asyncio.wait_for(set_time_called_event.wait(), timeout=1.0)
-    except asyncio.TimeoutError:
+    except TimeoutError:
         pytest.fail("set_time background task was not executed")

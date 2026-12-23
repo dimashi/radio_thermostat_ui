@@ -3,6 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from base_dependency_analyzer import BaseDependencyAnalyzer
+
 from utils.html_references import find_local_html_references
 
 

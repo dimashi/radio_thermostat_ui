@@ -27,7 +27,7 @@ class FirestoreSettingsSource(PydanticBaseSettingsSource):
             data = db.get(key)
             return dict(data) if data else {}
 
-        except (DefaultCredentialsError, GoogleAPIError, Exception) as e:
+        except (DefaultCredentialsError, GoogleAPIError) as e:
             # Log a warning and safely fall back
             logger.warning(
                 f"⚠️ Firestore config unreachable ({e}). Falling back to local sources."

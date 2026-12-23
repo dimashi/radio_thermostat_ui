@@ -6,7 +6,9 @@ import pytest
 
 from config.settings import Settings
 from server.interfaces import ThermoServiceInterface
-from server.local.caching_sequential_thermo_service import CachingSequentialThermoService
+from server.local.caching_sequential_thermo_service import (
+    CachingSequentialThermoService,
+)
 from server.schedule_dto import ScheduleData, TimeSlot
 from server.state_dto import StateDTO, TimeInfo
 
