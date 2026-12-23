@@ -1,0 +1,96 @@
+name: Build main - Security, Tests, and Docker Dry Build
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+# Deny all permissions by default; no id-token, no GCP auth.
+permissions: {}
+
+concurrency:
+  group: build-main-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7 # Pin to full 40-char commit SHA for production
+
+      # 1. Install Python 3.12, upgrade pip, install requirements
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v7 # Pin to full 40-char commit SHA for production
+        with:
+          python-version: "3.12"
+
+      - name: Upgrade pip and install dependencies
+        run: |
+          set -euo pipefail
+          python -m pip install --upgrade pip
+          pip install --no-cache-dir -r requirements.txt
+
+      # 2. Security gate (must pass before tests or Docker builds run)
+      - name: Secret scan (gitleaks)
+        uses: gitleaks/gitleaks-action@v3 # Pin to full 40-char commit SHA for production
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Static analysis & security checks (ruff + bandit)
+        run: |
+          set -euo pipefail
+          ruff check .
+          bandit -r app -ll
+
+      - name: Dependency vulnerability audit (pip-audit)
+        run: |
+          set -euo pipefail
+          pip-audit
+
+      # 3. Tests (only reached if security gate passes)
+      - name: Run test suite
+        run: |
+          set -euo pipefail
+          pytest tests/server tests/tools
+
+      # 4. Docker freeze-export audit + full runtime build (no push)
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3 # Pin to full 40-char commit SHA for production
+
+      - name: Build freeze-export stage and export artifact
+        run: |
+          set -euo pipefail
+          rm -rf build/out/freeze-export
+          mkdir -p build/out/freeze-export
+          docker build \
+            --target freeze-export \
+            --output type=local,dest=build/out/freeze-export \
+            --provenance=false \
+            --sbom=false \
+            -f build/Dockerfile \
+            .
+
+      - name: Audit exported freeze file with pip-audit
+        run: |
+          set -euo pipefail
+          FROZEN_FILE="build/out/freeze-export/requirements-frozen.txt"
+          test -s "$FROZEN_FILE"
+          pip-audit -r "$FROZEN_FILE"
+
+      - name: Build full runtime image (no push)
+        run: |
+          set -euo pipefail
+          THERMO_UI_APP_CONFIG_NAME="${THERMO_UI_APP_CONFIG_NAME:-local.toml}"
+          docker build \
+            --provenance=false \
+            --build-arg "THERMO_UI_APP_CONFIG_NAME=$THERMO_UI_APP_CONFIG_NAME" \
+            --sbom=false \
+            -f build/Dockerfile \
+            -t fastapi-verify:${{ github.sha }} \
+            .

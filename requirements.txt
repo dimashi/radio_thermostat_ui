@@ -8,6 +8,7 @@ google-cloud-firestore==2.34.3
 ruff
 pip-audit
 pipdeptree
+bandit
 
 # tests
 pytest
