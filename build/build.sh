@@ -21,8 +21,6 @@ IMAGE_NAME="${IMAGE_NAME}-${CONFIG_SUFFIX}"
 
 echo "📦 Radio Thermostat UI - Docker Build"
 echo "======================================"
-
-# Step 1: Analyze dependencies
 echo ""
 echo "🔍 Step 1: Analyzing dependencies..."
 cd "$ROOT_DIR"
@@ -33,16 +31,26 @@ if [[ ! -f "$DIST_CONFIG_PATH" ]]; then
     exit 1
 fi
 
-# Step 2: Build Docker image
 echo ""
-echo "🐳 Step 2: Building Docker image..."
-docker build \
-    --build-arg "THERMO_UI_APP_CONFIG_NAME=$THERMO_UI_APP_CONFIG_NAME" \
+echo "🐳 Step 2: Building Docker image, get list of dependency versions..."
+DOCKER_BUILDKIT=1 docker build \
     -f build/Dockerfile \
+    --target freeze-export \
+    --output type=local,dest=./build/out \
+    .
+
+echo ""
+echo "🐳 Step 3: Audit installed dependencies..."
+pip-audit --disable-pip --no-deps -r ./build/out/freeze.txt
+
+echo ""
+echo "🐳 Step 3: Building final Docker image..."
+docker build \
+    -f build/Dockerfile \
+    --build-arg "THERMO_UI_APP_CONFIG_NAME=$THERMO_UI_APP_CONFIG_NAME" \
     -t "$IMAGE_NAME:$IMAGE_TAG" \
     .
 
-# Step 3: Display results
 echo ""
 echo "✅ Build complete!"
 echo ""
@@ -50,7 +58,15 @@ echo "Image details:"
 docker images "$IMAGE_NAME:$IMAGE_TAG" --format "table {{.Repository}}\t{{.Tag}}\t{{.Size}}"
 echo ""
 echo "To run the container:"
-echo "  docker run -p 8080:8080 $IMAGE_NAME:$IMAGE_TAG"
+echo "  docker run -p 8080:8080 \"
+echo "  -v <your_gcp_secret_location>:/run/secrets/firestore-key.json:ro \"
+echo "  -e GOOGLE_APPLICATION_CREDENTIALS=/run/secrets/firestore-key.json \"
+echo "   $IMAGE_NAME:$IMAGE_TAG"
 echo ""
 echo "To run with environment variable for thermostat IP:"
-echo "  docker run -p 8080:8080 -e THERMOSTAT_HOST=192.168.1.100 $IMAGE_NAME:$IMAGE_TAG"
+echo "To run the container:"
+echo "  docker run -p 8080:8080 \"
+echo "  -e THERMOSTAT_HOST=192.168.1.100 \"
+echo "  -v <your_gcp_secret_location>:/run/secrets/firestore-key.json:ro \"
+echo "  -e GOOGLE_APPLICATION_CREDENTIALS=/run/secrets/firestore-key.json \"
+echo "   $IMAGE_NAME:$IMAGE_TAG"

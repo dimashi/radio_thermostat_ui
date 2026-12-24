@@ -63,34 +63,8 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3 # Pin to full 40-char commit SHA for production
 
-      - name: Build freeze-export stage and export artifact
+      - name: Build docker image and audit dependencies in it
         run: |
           set -euo pipefail
-          rm -rf build/out/freeze-export
-          mkdir -p build/out/freeze-export
-          docker build \
-            --target freeze-export \
-            --output type=local,dest=build/out/freeze-export \
-            --provenance=false \
-            --sbom=false \
-            -f build/Dockerfile \
-            .
-
-      - name: Audit exported freeze file with pip-audit
-        run: |
-          set -euo pipefail
-          FROZEN_FILE="build/out/freeze-export/requirements-frozen.txt"
-          test -s "$FROZEN_FILE"
-          pip-audit -r "$FROZEN_FILE"
-
-      - name: Build full runtime image (no push)
-        run: |
-          set -euo pipefail
-          THERMO_UI_APP_CONFIG_NAME="${THERMO_UI_APP_CONFIG_NAME:-local.toml}"
-          docker build \
-            --provenance=false \
-            --build-arg "THERMO_UI_APP_CONFIG_NAME=$THERMO_UI_APP_CONFIG_NAME" \
-            --sbom=false \
-            -f build/Dockerfile \
-            -t fastapi-verify:${{ github.sha }} \
-            .
+          rm -rf build/out/freeze.txt
+          build/build.sh
