@@ -21,7 +21,7 @@ IMAGE_NAME="${IMAGE_NAME}-${CONFIG_SUFFIX}"
 
 echo "📦 Radio Thermostat UI - Docker Build"
 echo "======================================"
-echo ""
+echo " "
 echo "🔍 Step 1: Analyzing dependencies..."
 cd "$ROOT_DIR"
 THERMO_UI_APP_CONFIG_NAME="$THERMO_UI_APP_CONFIG_NAME" python tools/copy_app_dependencies.py
@@ -31,7 +31,7 @@ if [[ ! -f "$DIST_CONFIG_PATH" ]]; then
     exit 1
 fi
 
-echo ""
+echo " "
 echo "🐳 Step 2: Building Docker image, get list of dependency versions..."
 DOCKER_BUILDKIT=1 docker build \
     -f build/Dockerfile \
@@ -39,11 +39,11 @@ DOCKER_BUILDKIT=1 docker build \
     --output type=local,dest=./build/out \
     .
 
-echo ""
+echo " "
 echo "🐳 Step 3: Audit installed dependencies..."
 pip-audit --disable-pip --no-deps -r ./build/out/freeze.txt
 
-echo ""
+echo " "
 echo "🐳 Step 3: Building final Docker image..."
 docker build \
     -f build/Dockerfile \
@@ -51,22 +51,22 @@ docker build \
     -t "$IMAGE_NAME:$IMAGE_TAG" \
     .
 
-echo ""
+echo " "
 echo "✅ Build complete!"
-echo ""
+echo " "
 echo "Image details:"
 docker images "$IMAGE_NAME:$IMAGE_TAG" --format "table {{.Repository}}\t{{.Tag}}\t{{.Size}}"
-echo ""
+echo " "
 echo "To run the container:"
-echo "  docker run -p 8080:8080 \"
-echo "  -v <your_gcp_secret_location>:/run/secrets/firestore-key.json:ro \"
-echo "  -e GOOGLE_APPLICATION_CREDENTIALS=/run/secrets/firestore-key.json \"
+echo "  docker run -p 8080:8080 \\"
+echo "  -v <your_gcp_secret_location>:/run/secrets/firestore-key.json:ro \\"
+echo "  -e GOOGLE_APPLICATION_CREDENTIALS=/run/secrets/firestore-key.json \\"
 echo "   $IMAGE_NAME:$IMAGE_TAG"
-echo ""
+echo " "
 echo "To run with environment variable for thermostat IP:"
 echo "To run the container:"
-echo "  docker run -p 8080:8080 \"
-echo "  -e THERMOSTAT_HOST=192.168.1.100 \"
-echo "  -v <your_gcp_secret_location>:/run/secrets/firestore-key.json:ro \"
-echo "  -e GOOGLE_APPLICATION_CREDENTIALS=/run/secrets/firestore-key.json \"
+echo "  docker run -p 8080:8080 \\"
+echo "  -e THERMOSTAT_HOST=192.168.1.100 \\"
+echo "  -v <your_gcp_secret_location>:/run/secrets/firestore-key.json:ro \\"
+echo "  -e GOOGLE_APPLICATION_CREDENTIALS=/run/secrets/firestore-key.json \\"
 echo "   $IMAGE_NAME:$IMAGE_TAG"
