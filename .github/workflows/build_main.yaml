@@ -66,5 +66,13 @@ jobs:
       - name: Build docker image and audit dependencies in it
         run: |
           set -euo pipefail
-          rm -rf build/out/freeze.txt
-          build/build.sh
+          shopt -s nullglob
+          configs=(src/config/*.toml)
+          test "${#configs[@]}" -gt 0
+
+          for cfg in "${configs[@]}"; do
+            cfg_name="$(basename "$cfg")"
+            echo "=== Building and auditing with config: $cfg_name ==="
+            rm -f build/out/freeze.txt
+            THERMO_UI_APP_CONFIG_NAME="$cfg_name" build/build.sh
+          done
